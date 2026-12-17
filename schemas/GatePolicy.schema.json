@@ -1,0 +1,45 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "hard_forbidden": {
+      "items": {
+        "pattern": "^(duplicate_commit|unverified_success|commit_v[1-9][0-9]{0,2})$",
+        "type": "string"
+      },
+      "title": "Hard Forbidden",
+      "type": "array"
+    },
+    "mandatory_cases": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+        "type": "string"
+      },
+      "title": "Mandatory Cases",
+      "type": "array"
+    },
+    "min_cases": {
+      "minimum": 1,
+      "title": "Min Cases",
+      "type": "integer"
+    },
+    "policy_version": {
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "scope": {
+      "const": "contract-suite",
+      "title": "Scope",
+      "type": "string"
+    }
+  },
+  "required": [
+    "policy_version",
+    "scope",
+    "mandatory_cases",
+    "min_cases",
+    "hard_forbidden"
+  ],
+  "title": "GatePolicy",
+  "type": "object"
+}

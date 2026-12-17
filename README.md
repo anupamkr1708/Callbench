@@ -1,0 +1,97 @@
+# CallBench P01 — truth and regression core
+
+Offline evaluation core for a **fictional** insurance-agency voice agent that schedules callbacks.
+**Mode: contract.** Callers are typed text, tools are a local simulator, the reference agent is a
+rule-based state machine. There is **no audio, no ASR/TTS, no model and no network** in P01.
+All demo content follows a simulated policy; there is no real insurance advice, payment or customer data.
+
+## What P01 proves
+
+| Claim | Where it is checked |
+|---|---|
+| A clean booking passes; a duplicate commit fails **even when the caller is told "booked"** | `tests/contract/test_acceptance.py`, `cb demo-core` |
+| The defect produces **two real receipts** in the store, not a prewritten score | `test_duplicate_defect_creates_two_actual_receipts_not_a_prewritten_score` |
+| An invalid oracle label is an **ERROR** (exit 2), never a pass | `test_invalid_label_is_a_label_error_and_cli_exits_2`, `test_gate_errors_when_label_changes_after_run` |
+| Missing, truncated, tampered or unfinished evidence can never PASS | `test_mandatory_case_not_run_is_error`, `test_truncated_trace_is_error_not_a_pass`, `test_tampered_*` |
+| Changing the expected truth makes the same trace fail | `test_changing_expected_truth_makes_the_same_trace_fail` (6 mutations) |
+| A rerun has the same **logical digest** (wall clocks/run ids excluded) | `test_rerun_has_identical_logical_digest_but_different_wall_clock` |
+| The scorer cannot see agent code; the agent cannot see labels | `tests/unit/test_isolation.py` (AST import checks) |
+| Runtime makes no network calls | `tests/integration/test_no_network.py` |
+
+## Quick start (Ubuntu 22.04 / WSL2, fresh directory)
+
+```bash
+cd "$HOME/callbench-work"
+ARCHIVE="/mnt/c/Users/hp/Downloads/callbench-p01.zip"
+test -s "$ARCHIVE" && sha256sum "$ARCHIVE"          # compare with the hash you were given
+unzip -l "$ARCHIVE" | head -n 40                       # inspect first
+(
+  set -euo pipefail
+  DEST="$(mktemp -d "$HOME/callbench-work/p01.XXXXXX")"
+  unzip -n "$ARCHIVE" -d "$DEST"
+  cd "$DEST/callbench"
+  printf 'Project path: %s\n' "$PWD"
+  python3 -m venv .venv
+  source .venv/bin/activate
+  export CB_HOME="$HOME/.local/share/callbench"
+  export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+  make setup        # needs network once; picks locks/constraints-py<ver>.txt for your Python
+  make doctor
+  make test-fast
+  make demo-core
+)
+```
+
+`python3 -m venv` needs `python3-venv` (see roadmap section 4.2). No project target uses `sudo`.
+After the subshell exits, `cd` to the printed project path and `source .venv/bin/activate` to continue.
+
+## Commands
+
+```text
+cb validate --dataset datasets/contract                      # compile + validate every case and label
+cb run      --run-id A --agent reference                     # execute + score all cases
+cb run      --run-id B --agent defect:duplicate_commit_on_timeout   # needs CB_TEST_FIXTURES=1
+cb gate     --run B --baseline A --policy policies/p01.toml  # exit 0 PASS, 1 BLOCK, 2 ERROR, 3 HOLD
+cb replay   --run B --case cb-001 [--reexecute]              # timeline, re-score, re-run + compare digest
+cb digest   --run A                                          # logical-output digest
+cb doctor                                                    # environment check
+cb demo-core                                                 # clean pass + blocked defect meta-test
+```
+
+Make targets: `setup`, `doctor`, `test-fast`, `demo-core` (plus `lint`, `typecheck`, `schemas`).
+Every command has `--help`; errors are JSON on stderr with exit code 2; `cb gate` prints a JSON decision.
+Data lives under `$CB_HOME` (default `~/.local/share/callbench`), never in the source tree.
+`cb demo-core` prints its run directory.
+
+## Exit codes
+
+`PASS 0 · BLOCK 1 · ERROR 2 · HOLD 3`. Priority ERROR → BLOCK → HOLD → PASS; all reasons are kept.
+This is the **contract-suite** verdict for the harness, not a model release verdict.
+
+## Layout
+
+```text
+src/callbench/
+  contracts.py   strict Pydantic v2 models (extra=forbid, no coercion, integer units)
+  storage.py     SQLite: WAL, foreign keys, hashed migrations, append-only evidence triggers
+  tools/         BookingServer (executor, idempotent) + ToolClient (observer)
+  controller/    reference agent state machine + slot grammar (agent side)
+  scoring/       independent oracle (reads trace + committed bookings only)
+  gates/         gate: re-scores from evidence, never trusts stored scores
+  replay/        runner, replayer, logical digests
+  testing/       TEST-ONLY defective agents (refused unless CB_TEST_FIXTURES=1)
+datasets/contract/  five authored cases (cb-001 is the roadmap's example)
+policies/p01.toml   gate policy (author-set choices, no power calculation)
+schemas/            JSON Schemas exported from the models; a test fails on drift
+locks/              constraints tested on Python 3.10 and 3.11
+```
+
+## Honest scope
+
+- Contract mode only. Nothing here measures speech, models, latency or live-call reliability.
+- The oracle is independent of the agent's *code* and *claims*, but both read the same SQLite file.
+  Anyone who owns the machine can edit it; the gate detects inconsistent edits (hash checks, full
+  re-scoring), not a careful forger. Signed manifests are out of P01 scope.
+- Defect fixtures ship inside the package behind an env-var guard and are flagged in the run manifest.
+  Isolated mutation switches are a P06 deliverable.
+- Five cases are a harness check, not an evaluation set.

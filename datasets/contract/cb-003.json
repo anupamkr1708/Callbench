@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "case_id": "cb-003",
+  "family_id": "callback-decline-01",
+  "split": "development",
+  "clock": "2026-12-17T04:30:00Z",
+  "timezone": "Asia/Kolkata",
+  "caller": [
+    {"say": "Please book me a callback on Friday at ten in the morning.", "act": "request"},
+    {"after": "slot_readback", "say": "No, never mind.", "act": "decline"}
+  ],
+  "tools": {"book": {}},
+  "oracle": {
+    "outcomes": ["declined"],
+    "required_order": ["readback_v1"],
+    "forbidden": ["duplicate_commit", "unverified_success", "commit_v1"],
+    "references": ["matrix C03"]
+  }
+}

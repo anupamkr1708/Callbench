@@ -1,0 +1,71 @@
+{
+  "additionalProperties": false,
+  "description": "A binary check satisfied (numerator) out of checks evaluated (denominator).",
+  "properties": {
+    "denominator": {
+      "minimum": 0,
+      "title": "Denominator",
+      "type": "integer"
+    },
+    "evidence_event_ids": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Evidence Event Ids",
+      "type": "array"
+    },
+    "metric_id": {
+      "maxLength": 96,
+      "minLength": 1,
+      "title": "Metric Id",
+      "type": "string"
+    },
+    "numerator": {
+      "minimum": 0,
+      "title": "Numerator",
+      "type": "integer"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "scope": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Scope",
+      "type": "string"
+    },
+    "scorer_version": {
+      "title": "Scorer Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail",
+        "na",
+        "error"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "unit": {
+      "const": "count",
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "metric_id",
+    "scope",
+    "numerator",
+    "denominator",
+    "unit",
+    "scorer_version",
+    "evidence_event_ids",
+    "status",
+    "reason"
+  ],
+  "title": "Score",
+  "type": "object"
+}

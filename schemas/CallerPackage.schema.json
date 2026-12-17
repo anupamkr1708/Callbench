@@ -1,0 +1,86 @@
+{
+  "$defs": {
+    "CallerTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "act": {
+          "anyOf": [
+            {
+              "enum": [
+                "request",
+                "correct",
+                "affirm",
+                "decline"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Act"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "enum": [
+                "greeting",
+                "ask_slot",
+                "slot_readback",
+                "booked",
+                "failure_notice",
+                "decline_ack",
+                "clarify"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "say": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Say",
+          "type": "string"
+        }
+      },
+      "required": [
+        "say"
+      ],
+      "title": "CallerTurn",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "turns": {
+      "items": {
+        "$ref": "#/$defs/CallerTurn"
+      },
+      "minItems": 1,
+      "title": "Turns",
+      "type": "array"
+    },
+    "unexpected": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CallerTurn"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "turns"
+  ],
+  "title": "CallerPackage",
+  "type": "object"
+}

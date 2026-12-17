@@ -1,0 +1,91 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "causal_parent_ids": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Causal Parent Ids",
+      "type": "array"
+    },
+    "event_type": {
+      "enum": [
+        "scenario_start",
+        "caller_utterance",
+        "agent_act",
+        "tool_request",
+        "tool_response",
+        "tool_timeout",
+        "tool_error",
+        "server_commit",
+        "server_idempotent_replay",
+        "discarded_event",
+        "conversation_end",
+        "agent_error",
+        "harness_error"
+      ],
+      "title": "Event Type",
+      "type": "string"
+    },
+    "logical_time_ms": {
+      "minimum": 0,
+      "title": "Logical Time Ms",
+      "type": "integer"
+    },
+    "observed_ns": {
+      "minimum": 0,
+      "title": "Observed Ns",
+      "type": "integer"
+    },
+    "payload": {
+      "additionalProperties": true,
+      "title": "Payload",
+      "type": "object"
+    },
+    "payload_ref": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Payload Ref",
+      "type": "string"
+    },
+    "payload_schema": {
+      "pattern": "^[a-z_]+/[0-9]+$",
+      "title": "Payload Schema",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "turn_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Turn Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "case_id",
+    "seq",
+    "turn_id",
+    "event_type",
+    "logical_time_ms",
+    "observed_ns",
+    "payload_schema",
+    "payload_ref",
+    "causal_parent_ids",
+    "payload"
+  ],
+  "title": "Event",
+  "type": "object"
+}

@@ -1,0 +1,75 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "artifact_hashes": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Artifact Hashes",
+      "type": "object"
+    },
+    "baseline_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Baseline Id"
+    },
+    "blocking_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Blocking Reasons",
+      "type": "array"
+    },
+    "candidate_id": {
+      "title": "Candidate Id",
+      "type": "string"
+    },
+    "cohort_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Cohort Hash",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "PASS",
+        "BLOCK",
+        "ERROR",
+        "HOLD"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "evidence_status": {
+      "enum": [
+        "complete",
+        "insufficient",
+        "invalid"
+      ],
+      "title": "Evidence Status",
+      "type": "string"
+    },
+    "ruleset_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Ruleset Hash",
+      "type": "string"
+    }
+  },
+  "required": [
+    "baseline_id",
+    "candidate_id",
+    "cohort_hash",
+    "ruleset_hash",
+    "evidence_status",
+    "decision",
+    "blocking_reasons",
+    "artifact_hashes"
+  ],
+  "title": "Decision",
+  "type": "object"
+}

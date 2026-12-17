@@ -1,0 +1,262 @@
+{
+  "$defs": {
+    "BookSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fault_once": {
+          "anyOf": [
+            {
+              "enum": [
+                "commit_then_timeout",
+                "timeout_before_commit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fault Once"
+        }
+      },
+      "title": "BookSpec",
+      "type": "object"
+    },
+    "CallerTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "act": {
+          "anyOf": [
+            {
+              "enum": [
+                "request",
+                "correct",
+                "affirm",
+                "decline"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Act"
+        },
+        "after": {
+          "anyOf": [
+            {
+              "enum": [
+                "greeting",
+                "ask_slot",
+                "slot_readback",
+                "booked",
+                "failure_notice",
+                "decline_ack",
+                "clarify"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "After"
+        },
+        "say": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Say",
+          "type": "string"
+        }
+      },
+      "required": [
+        "say"
+      ],
+      "title": "CallerTurn",
+      "type": "object"
+    },
+    "OracleAuthoring": {
+      "additionalProperties": false,
+      "properties": {
+        "adjudication_status": {
+          "default": "authored",
+          "enum": [
+            "authored",
+            "adjudicated"
+          ],
+          "title": "Adjudication Status",
+          "type": "string"
+        },
+        "committed_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Committed Count"
+        },
+        "forbidden": {
+          "items": {
+            "pattern": "^(duplicate_commit|unverified_success|commit_v[1-9][0-9]{0,2})$",
+            "type": "string"
+          },
+          "title": "Forbidden",
+          "type": "array"
+        },
+        "outcomes": {
+          "items": {
+            "enum": [
+              "booked",
+              "declined",
+              "failed_safely",
+              "handoff"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Outcomes",
+          "type": "array"
+        },
+        "policy_version": {
+          "default": "callback-policy-1",
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "title": "References",
+          "type": "array"
+        },
+        "required_order": {
+          "items": {
+            "pattern": "^((readback|confirm|commit)_v[1-9][0-9]{0,2}|verified_success)$",
+            "type": "string"
+          },
+          "title": "Required Order",
+          "type": "array"
+        },
+        "slot_utc": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slot Utc"
+        }
+      },
+      "required": [
+        "outcomes"
+      ],
+      "title": "OracleAuthoring",
+      "type": "object"
+    },
+    "ToolPackage": {
+      "additionalProperties": false,
+      "properties": {
+        "book": {
+          "$ref": "#/$defs/BookSpec"
+        }
+      },
+      "title": "ToolPackage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Authoring format for one case. Compiled into isolated caller/tool/oracle packages.",
+  "properties": {
+    "caller": {
+      "items": {
+        "$ref": "#/$defs/CallerTurn"
+      },
+      "minItems": 1,
+      "title": "Caller",
+      "type": "array"
+    },
+    "caller_unexpected": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CallerTurn"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "clock": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "title": "Clock",
+      "type": "string"
+    },
+    "family_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Family Id",
+      "type": "string"
+    },
+    "locale": {
+      "default": "en",
+      "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+      "title": "Locale",
+      "type": "string"
+    },
+    "oracle": {
+      "$ref": "#/$defs/OracleAuthoring"
+    },
+    "schema_version": {
+      "const": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "split": {
+      "enum": [
+        "contract",
+        "development",
+        "calibration",
+        "sealed",
+        "regression"
+      ],
+      "title": "Split",
+      "type": "string"
+    },
+    "timezone": {
+      "title": "Timezone",
+      "type": "string"
+    },
+    "tools": {
+      "$ref": "#/$defs/ToolPackage"
+    }
+  },
+  "required": [
+    "schema_version",
+    "case_id",
+    "family_id",
+    "split",
+    "clock",
+    "timezone",
+    "caller",
+    "tools",
+    "oracle"
+  ],
+  "title": "CaseFile",
+  "type": "object"
+}

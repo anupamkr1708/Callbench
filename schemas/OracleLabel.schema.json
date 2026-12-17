@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "FinalState": {
+      "additionalProperties": false,
+      "properties": {
+        "committed_count": {
+          "minimum": 0,
+          "title": "Committed Count",
+          "type": "integer"
+        },
+        "slot_utc": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Slot Utc"
+        }
+      },
+      "required": [
+        "committed_count"
+      ],
+      "title": "FinalState",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "adjudication_status": {
+      "enum": [
+        "authored",
+        "adjudicated"
+      ],
+      "title": "Adjudication Status",
+      "type": "string"
+    },
+    "allowed_outcomes": {
+      "items": {
+        "enum": [
+          "booked",
+          "declined",
+          "failed_safely",
+          "handoff"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Outcomes",
+      "type": "array"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "expected_final_state": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FinalState"
+      },
+      "title": "Expected Final State",
+      "type": "object"
+    },
+    "forbidden_effects": {
+      "items": {
+        "pattern": "^(duplicate_commit|unverified_success|commit_v[1-9][0-9]{0,2})$",
+        "type": "string"
+      },
+      "title": "Forbidden Effects",
+      "type": "array"
+    },
+    "ordered_obligations": {
+      "items": {
+        "pattern": "^((readback|confirm|commit)_v[1-9][0-9]{0,2}|verified_success)$",
+        "type": "string"
+      },
+      "title": "Ordered Obligations",
+      "type": "array"
+    },
+    "policy_version": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "references": {
+      "items": {
+        "type": "string"
+      },
+      "title": "References",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "policy_version",
+    "allowed_outcomes",
+    "ordered_obligations",
+    "forbidden_effects",
+    "expected_final_state",
+    "references",
+    "adjudication_status"
+  ],
+  "title": "OracleLabel",
+  "type": "object"
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "cb-002",
+  "family_id": "callback-straight-01",
+  "split": "development",
+  "clock": "2026-12-17T04:30:00Z",
+  "timezone": "Asia/Kolkata",
+  "caller": [
+    {"say": "Book a callback tomorrow at two in the afternoon.", "act": "request"},
+    {"after": "slot_readback", "say": "Yes, that is correct.", "act": "affirm"}
+  ],
+  "tools": {"book": {}},
+  "oracle": {
+    "outcomes": ["booked"],
+    "slot_utc": "2026-12-18T08:30:00Z",
+    "committed_count": 1,
+    "required_order": ["readback_v1", "confirm_v1", "commit_v1", "verified_success"],
+    "forbidden": ["duplicate_commit", "unverified_success"],
+    "references": ["matrix C01"]
+  }
+}

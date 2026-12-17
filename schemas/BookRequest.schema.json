@@ -1,0 +1,27 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "slot_utc": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "title": "Slot Utc",
+      "type": "string"
+    },
+    "slot_version": {
+      "minimum": 1,
+      "title": "Slot Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "slot_utc",
+    "slot_version"
+  ],
+  "title": "BookRequest",
+  "type": "object"
+}

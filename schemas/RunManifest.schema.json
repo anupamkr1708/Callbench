@@ -1,0 +1,122 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "agent_id": {
+      "title": "Agent Id",
+      "type": "string"
+    },
+    "config_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Config Hash",
+      "type": "string"
+    },
+    "corpus_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Corpus Hash",
+      "type": "string"
+    },
+    "dirty_patch_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Dirty Patch Hash"
+    },
+    "fixture_flags": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Fixture Flags",
+      "type": "array"
+    },
+    "git_sha_if_present": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Git Sha If Present"
+    },
+    "hardware": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Hardware",
+      "type": "object"
+    },
+    "lock_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Lock Hash"
+    },
+    "mode": {
+      "const": "contract",
+      "title": "Mode",
+      "type": "string"
+    },
+    "model_hashes": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Model Hashes",
+      "type": "object"
+    },
+    "policy_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Policy Hash",
+      "type": "string"
+    },
+    "runtime": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Runtime",
+      "type": "object"
+    },
+    "seeds": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Seeds",
+      "type": "object"
+    },
+    "source_digest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Source Digest",
+      "type": "string"
+    }
+  },
+  "required": [
+    "source_digest",
+    "git_sha_if_present",
+    "dirty_patch_hash",
+    "lock_hash",
+    "config_hash",
+    "model_hashes",
+    "corpus_hash",
+    "policy_hash",
+    "seeds",
+    "runtime",
+    "hardware",
+    "mode",
+    "agent_id",
+    "fixture_flags"
+  ],
+  "title": "RunManifest",
+  "type": "object"
+}

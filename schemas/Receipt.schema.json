@@ -1,0 +1,47 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "committed": {
+      "title": "Committed",
+      "type": "boolean"
+    },
+    "idempotency_key": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "operation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "server_event_id": {
+      "minimum": 0,
+      "title": "Server Event Id",
+      "type": "integer"
+    },
+    "state_version": {
+      "minimum": 0,
+      "title": "State Version",
+      "type": "integer"
+    },
+    "tool_result": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Tool Result",
+      "type": "object"
+    }
+  },
+  "required": [
+    "operation_id",
+    "idempotency_key",
+    "committed",
+    "state_version",
+    "tool_result",
+    "server_event_id"
+  ],
+  "title": "Receipt",
+  "type": "object"
+}

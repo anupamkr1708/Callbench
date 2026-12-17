@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "BookSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fault_once": {
+          "anyOf": [
+            {
+              "enum": [
+                "commit_then_timeout",
+                "timeout_before_commit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fault Once"
+        }
+      },
+      "title": "BookSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "book": {
+      "$ref": "#/$defs/BookSpec"
+    }
+  },
+  "title": "ToolPackage",
+  "type": "object"
+}

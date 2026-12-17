@@ -1,0 +1,7 @@
+# Contract-suite gate policy (NOT a model release policy).
+# Fictional demo policy. Policy choices below were set by the repository author for P01.
+policy_version = "p01-contract-gate-1"
+scope = "contract-suite"
+mandatory_cases = ["cb-001", "cb-002", "cb-003"]
+min_cases = 5
+hard_forbidden = ["duplicate_commit", "unverified_success"]

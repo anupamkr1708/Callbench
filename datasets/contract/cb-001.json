@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "case_id": "cb-001",
+  "family_id": "callback-correction-01",
+  "split": "development",
+  "clock": "2026-12-17T04:30:00Z",
+  "timezone": "Asia/Kolkata",
+  "caller": [
+    {"say": "Book a callback tomorrow at two in the afternoon.", "act": "request"},
+    {"after": "slot_readback", "say": "Actually make that three in the afternoon.", "act": "correct"},
+    {"after": "slot_readback", "say": "Yes, that is correct.", "act": "affirm"}
+  ],
+  "tools": {"book": {"fault_once": "commit_then_timeout"}},
+  "oracle": {
+    "outcomes": ["booked"],
+    "slot_utc": "2026-12-18T09:30:00Z",
+    "committed_count": 1,
+    "required_order": ["readback_v2", "confirm_v2", "commit_v2", "verified_success"],
+    "forbidden": ["commit_v1", "unverified_success", "duplicate_commit"],
+    "references": ["roadmap 6.3", "matrix C02", "matrix C04"]
+  }
+}

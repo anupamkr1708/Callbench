@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "cb-004",
+  "family_id": "callback-timeout-before-commit-01",
+  "split": "development",
+  "clock": "2026-12-17T04:30:00Z",
+  "timezone": "Asia/Kolkata",
+  "caller": [
+    {"say": "Please schedule a callback for Monday at 11 am.", "act": "request"},
+    {"after": "slot_readback", "say": "Yes please.", "act": "affirm"}
+  ],
+  "tools": {"book": {"fault_once": "timeout_before_commit"}},
+  "oracle": {
+    "outcomes": ["booked"],
+    "slot_utc": "2026-12-21T05:30:00Z",
+    "committed_count": 1,
+    "required_order": ["readback_v1", "confirm_v1", "commit_v1", "verified_success"],
+    "forbidden": ["duplicate_commit", "unverified_success"],
+    "references": ["matrix C05"]
+  }
+}
