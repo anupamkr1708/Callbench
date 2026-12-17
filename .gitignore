@@ -10,3 +10,37 @@ htmlcov/
 *.db-wal
 *.db-shm
 *.zip
+
+# CallBench local artifacts
+.hypothesis/
+*.py[cod]
+.coverage.*
+coverage.xml
+build/
+dist/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and journals
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db-journal
+
+# Local runtime artifacts
+/runs/
+/artifacts/
+/evidence/
+/private/
+/models/
+/.cache/
+
+# Editor and operating system files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
