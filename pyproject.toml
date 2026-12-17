@@ -22,7 +22,7 @@ dev = [
   "ruff>=0.4",
   "mypy>=1.8",
   "coverage>=7.4",
-  "tomli>=2.0; python_version < '3.11'",
+  "tomli>=2.0",
 ]
 
 [project.scripts]
