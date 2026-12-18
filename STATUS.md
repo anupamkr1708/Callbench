@@ -1,3 +1,15 @@
+# CallBench P01.2 | Callback receipt integrity
+
+Base commit c7ec33b. The previous status report below is historical.
+P01.1 accepted a deleted receipt while its booking and scores survived.
+The independent oracle now validates the booking ledger. Invalid evidence yields ERROR
+on either side of a comparison. An intact duplicate remains BLOCK. See README for digest scope.
+There are 31 new tests, bringing the expected full count to 221. Use the acceptance script
+to measure your local results. No database migration or dependency change is required.
+P02 starts with workflow-specific validation for quote and handoff operations.
+
+---
+
 # STATUS — CallBench P01.1 (baseline comparison integrity)
 
 **Phase:** P01.1 correctness and hardening milestone, stopped at its boundary. **Mode:** contract only.

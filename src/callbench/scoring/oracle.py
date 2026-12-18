@@ -16,6 +16,8 @@ from typing import Any
 
 from callbench.canonical import digest_of
 from callbench.contracts import OBLIGATION_RE, OracleLabel, Score, ScoreStatus
+from callbench.errors import ScorerError
+from callbench.scoring.receipts import receipt_case_digest
 from callbench.storage import Store
 
 SCORER_VERSION = "oracle-p01-1"
@@ -106,6 +108,11 @@ def score_attempt(
     status = None if attempt_row is None else str(attempt_row["status"])
     events = _load_events(store, run_id, case_id, attempt)
     problems = _evidence_problems(status, events)
+    if not problems:
+        try:
+            receipt_case_digest(store, run_id, case_id, attempt)
+        except ScorerError as exc:
+            problems.append(exc.message)
     if problems:
         return [_score(case_id, "evidence_valid", False, "; ".join(problems), [], error=True)]
 

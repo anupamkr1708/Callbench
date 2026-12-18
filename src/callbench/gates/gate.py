@@ -30,8 +30,9 @@ from callbench.contracts import (
     validate_contract,
 )
 from callbench.errors import PolicyError
-from callbench.replay.digest import latest_attempts, logical_run_digest
+from callbench.replay.digest import latest_attempts, logical_run_digest, receipt_run_digest
 from callbench.scoring.oracle import SCORER_VERSION, score_attempt
+from callbench.scoring.receipts import VERSION
 from callbench.storage import Store
 from callbench.timeutil import utc_now_iso
 
@@ -166,7 +167,9 @@ def _inspect_case_evidence(
     except (ValueError, TypeError, KeyError) as exc:  # unparseable or contract-violating rows
         return _invalid(f"stored scores are unreadable ({_brief(exc)})")
     if _dump(fresh) != _dump(stored):
-        return _invalid("stored scores differ from recomputation")
+        detail = next((s.reason for s in fresh if s.status == "error"), "")
+        message = "stored scores differ from recomputation"
+        return _invalid(f"{message}: {detail}" if detail else message)
     bad_evidence = [s for s in fresh if s.status == "error"]
     if bad_evidence:
         return _invalid(f"invalid evidence: {bad_evidence[0].reason}")
@@ -187,7 +190,9 @@ def evaluate(
     holds: list[str] = []
     per_case: dict[str, str] = {}
     cohort = digest_of(sorted((c.case_id, c.case_sha256, c.label_sha256) for c in dataset.values()))
-    ruleset = digest_of({"policy": policy.model_dump(mode="json"), "scorer": SCORER_VERSION})
+    ruleset = digest_of(
+        {"policy": policy.model_dump(mode="json"), "scorer": SCORER_VERSION, "receipts": VERSION}
+    )
     hashes: dict[str, str] = {"cohort": cohort, "policy": ruleset}
 
     def finish(
@@ -348,4 +353,7 @@ def evaluate(
 
     if not errors:
         hashes["logical_output"] = logical_run_digest(store, run_id)
+        hashes["receipt_v1"] = receipt_run_digest(store, run_id)
+        if baseline_run_id is not None:
+            hashes["baseline_receipt_v1"] = receipt_run_digest(store, baseline_run_id)
     return finish(regressions, improvements, persistent_failures)

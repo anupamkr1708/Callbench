@@ -6,6 +6,8 @@ import json
 from typing import Any
 
 from callbench.canonical import digest_of
+from callbench.errors import ScorerError
+from callbench.scoring.receipts import VERSION, receipt_case_digest
 from callbench.storage import Store
 
 
@@ -19,7 +21,8 @@ def logical_case_view(store: Store, run_id: str, case_id: str, attempt: int) -> 
         "SELECT status FROM attempts WHERE run_id=? AND case_id=? AND attempt=?",
         (run_id, case_id, attempt),
     )
-    assert case is not None and att is not None
+    if case is None or att is None:
+        raise ScorerError(f"Missing case or attempt for {case_id}")
     events = [
         {
             "seq": r["seq"],
@@ -87,6 +90,19 @@ def latest_attempts(store: Store, run_id: str) -> dict[str, int]:
         "SELECT case_id, MAX(attempt) AS a FROM attempts WHERE run_id=? GROUP BY case_id", (run_id,)
     )
     return {str(r["case_id"]): int(r["a"]) for r in rows}
+
+
+def receipt_run_digest(store: Store, run_id: str) -> str:
+    latest = latest_attempts(store, run_id)
+    rows = store.query("SELECT case_id FROM cases WHERE run_id=?", (run_id,))
+    cases = {r["case_id"] for r in rows}
+    if not latest or set(latest) != cases:
+        raise ScorerError("Missing or orphaned receipt evidence scope")
+    by_case = {
+        case: receipt_case_digest(store, run_id, case, attempt)
+        for case, attempt in sorted(latest.items())
+    }
+    return digest_of({"version": VERSION, "cases": by_case})
 
 
 def logical_run_digest(store: Store, run_id: str) -> str:

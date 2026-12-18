@@ -1,3 +1,24 @@
+# CallBench P01.2 | Callback receipt integrity
+
+Run `cb digest --run RUN_ID` to get the original logical digest and a separate
+`receipt_v1` SHA-256 over canonical per-case request arguments and committed receipts
+for the latest attempts. The receipt hash excludes run names, clocks and physical paths.
+It captures operation IDs, keys, slot versions, returned slots and IDs, commit event
+sequences and state versions. Equivalent retries keep one durable receipt. Use the
+logical digest for trace differences and the gate for release decisions.
+
+Gate decisions include receipt_v1 and, on comparisons, baseline_receipt_v1 when
+evidence is valid. The ruleset hash now includes the validator version.
+Replay compares both case hashes on re-execution. Receipt inconsistencies fail with
+exit 2. No schema migration is needed. A local editor able to rewrite every record and
+hash consistently remains outside this integrity guarantee.
+
+This validator describes the P01 callback executor. Requests lost before commit and
+declines need no receipt. Lost replies after a commit require a durable receipt.
+Add separate quote and handoff invariants when implementing P02.
+
+---
+
 # CallBench P01 — truth and regression core
 
 Offline evaluation core for a **fictional** insurance-agency voice agent that schedules callbacks.

@@ -18,7 +18,7 @@ from callbench.cases import CompiledCase, load_dataset
 from callbench.controller.factory import fixtures_enabled
 from callbench.errors import CallBenchError
 from callbench.gates.gate import evaluate, load_policy
-from callbench.replay.digest import logical_run_digest
+from callbench.replay.digest import logical_run_digest, receipt_run_digest
 from callbench.replay.replayer import replay_case
 from callbench.replay.runner import execute_run
 from callbench.storage import Store
@@ -108,7 +108,13 @@ def cmd_replay(args: argparse.Namespace) -> int:
 def cmd_digest(args: argparse.Namespace) -> int:
     store = _store(args)
     try:
-        _print({"run_id": args.run, "logical_digest": logical_run_digest(store, args.run)})
+        _print(
+            {
+                "run_id": args.run,
+                "receipt_v1": receipt_run_digest(store, args.run),
+                "logical_digest": logical_run_digest(store, args.run),
+            }
+        )
         return 0
     finally:
         store.close()

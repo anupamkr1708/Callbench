@@ -12,6 +12,7 @@ from callbench.errors import HarnessError
 from callbench.replay.digest import latest_attempts, logical_case_digest
 from callbench.replay.runner import execute_run
 from callbench.scoring.oracle import score_attempt
+from callbench.scoring.receipts import receipt_case_digest
 from callbench.storage import Store
 
 
@@ -39,9 +40,11 @@ def replay_case(
     attempt = latest_attempts(store, run_id).get(case.case_id)
     if attempt is None:
         raise HarnessError(f"run {run_id!r} has no attempt for case {case.case_id!r}")
+    receipt_hash = receipt_case_digest(store, run_id, case.case_id, attempt)
     scores = score_attempt(store, run_id, case.case_id, attempt, case.label)
     out: dict[str, Any] = {
         "run_id": run_id,
+        "receipt_v1": receipt_hash,
         "case_id": case.case_id,
         "timeline": timeline(store, run_id, case.case_id, attempt),
         "scores": [{"metric": s.metric_id, "status": s.status, "reason": s.reason} for s in scores],
@@ -60,8 +63,14 @@ def replay_case(
                     str(agent["agent_id"]),
                     allow_fixtures=allow_fixtures,
                 )
+                out["reexecuted_receipt_v1"] = receipt_case_digest(
+                    scratch, "replay", case.case_id, 0
+                )
                 out["reexecuted_digest"] = logical_case_digest(scratch, "replay", case.case_id, 0)
             finally:
                 scratch.close()
-        out["reexecution_matches"] = out["reexecuted_digest"] == out["stored_digest"]
+        out["reexecution_matches"] = (
+            out["reexecuted_digest"] == out["stored_digest"]
+            and out["reexecuted_receipt_v1"] == receipt_hash
+        )
     return out
