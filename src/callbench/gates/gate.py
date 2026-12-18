@@ -3,11 +3,17 @@
 This is the CONTRACT-SUITE verdict for the harness, not a model release verdict.
 The gate never trusts stored scores: it re-scores each attempt from the trace and the
 committed state using the CURRENT labels, and treats any difference as ERROR.
+
+The candidate AND the baseline go through the same evidence inspection
+(`_inspect_case_evidence`), so a case is exactly one of: valid pass, valid fail, or invalid.
+Invalid evidence (missing, truncated, tampered, unreadable, inconsistent) is ERROR and is never
+read as a failure: a comparison is only made between two VALID cases.
 """
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -54,6 +60,7 @@ class GateResult:
     per_case: dict[str, str] = field(default_factory=dict)  # case -> pass|fail|invalid|missing
     regressions: list[str] = field(default_factory=list)
     improvements: list[str] = field(default_factory=list)
+    persistent_failures: list[str] = field(default_factory=list)  # valid fail in both runs
 
     @property
     def exit_code(self) -> int:
@@ -66,6 +73,7 @@ class GateResult:
             "per_case": self.per_case,
             "regressions": self.regressions,
             "improvements": self.improvements,
+            "persistent_failures": self.persistent_failures,
         }
 
 
@@ -93,6 +101,79 @@ def _dump(scores: list[Score]) -> list[Any]:
     return [s.model_dump(mode="json") for s in sorted(scores, key=lambda s: s.metric_id)]
 
 
+CaseState = Literal["pass", "fail", "invalid"]
+
+
+@dataclass(frozen=True)
+class _CaseEvidence:
+    """What one case of one run proves. Produced by inspection only: it never writes."""
+
+    state: CaseState
+    problem: str | None = None  # set exactly when state == "invalid"
+    scores: tuple[Score, ...] = ()  # the freshly recomputed scores of a valid case
+
+    @property
+    def failed(self) -> list[Score]:
+        return [s for s in self.scores if s.status == "fail" and s.metric_id != "task_success"]
+
+
+def _invalid(problem: str) -> _CaseEvidence:
+    return _CaseEvidence("invalid", problem)
+
+
+def _orphan_attempts(latest: dict[str, int], rows: dict[str, Any]) -> list[str]:
+    """Cases that have an attempt but no case row: evidence that cannot be tied to the cohort."""
+    return sorted(set(latest) - set(rows))
+
+
+def _brief(exc: BaseException) -> str:
+    lines = str(exc).splitlines()
+    return f"{type(exc).__name__}: {lines[0] if lines else ''}"
+
+
+def _inspect_case_evidence(
+    store: Store,
+    run_id: str,
+    case_id: str,
+    case: CompiledCase,
+    recorded: sqlite3.Row,
+    attempt: int | None,
+) -> _CaseEvidence:
+    """Decide whether (run, case) holds VALID evidence and, if so, whether it passed.
+
+    Used for the candidate and for the baseline, so both are held to one standard. A task
+    failure is valid evidence (state "fail"); anything that stops the evidence from being
+    trusted is "invalid" and must never be interpreted as a pass OR as a failure.
+    """
+    if recorded["case_sha256"] != case.case_sha256 or recorded["label_sha256"] != case.label_sha256:
+        return _invalid("case or label changed since the run (hash mismatch)")
+    if attempt is None:
+        return _invalid("no attempt recorded")
+    att = store.query_one(
+        "SELECT status, error_reason FROM attempts WHERE run_id=? AND case_id=? AND attempt=?",
+        (run_id, case_id, attempt),
+    )
+    if att is None:
+        return _invalid("no attempt recorded")
+    if att["status"] not in {"complete", "agent_error"}:
+        return _invalid(f"attempt status {att['status']} ({att['error_reason']})")
+    try:
+        fresh = score_attempt(store, run_id, case_id, attempt, case.label)
+    except Exception as exc:  # fail closed on malformed persisted evidence; reason stays visible
+        return _invalid(f"scorer raised {type(exc).__name__}: {exc}")
+    try:
+        stored = _stored_scores(store, run_id, case_id, attempt)
+    except (ValueError, TypeError, KeyError) as exc:  # unparseable or contract-violating rows
+        return _invalid(f"stored scores are unreadable ({_brief(exc)})")
+    if _dump(fresh) != _dump(stored):
+        return _invalid("stored scores differ from recomputation")
+    bad_evidence = [s for s in fresh if s.status == "error"]
+    if bad_evidence:
+        return _invalid(f"invalid evidence: {bad_evidence[0].reason}")
+    evidence = _CaseEvidence("pass", None, tuple(fresh))
+    return evidence if not evidence.failed else _CaseEvidence("fail", None, tuple(fresh))
+
+
 def evaluate(
     store: Store,
     run_id: str,
@@ -110,7 +191,9 @@ def evaluate(
     hashes: dict[str, str] = {"cohort": cohort, "policy": ruleset}
 
     def finish(
-        regressions: list[str] | None = None, improvements: list[str] | None = None
+        regressions: list[str] | None = None,
+        improvements: list[str] | None = None,
+        persistent_failures: list[str] | None = None,
     ) -> GateResult:
         verdict: Verdict
         status: Literal["complete", "insufficient", "invalid"]
@@ -152,7 +235,9 @@ def evaluate(
                     sha256_hex(body),
                 ),
             )
-        return GateResult(decision, per_case, regressions or [], improvements or [])
+        return GateResult(
+            decision, per_case, regressions or [], improvements or [], persistent_failures or []
+        )
 
     run = store.query_one("SELECT status, cohort_hash FROM runs WHERE run_id=?", (run_id,))
     if run is None:
@@ -181,51 +266,25 @@ def evaluate(
         errors.append("empty cohort: no run case matches the dataset")
 
     latest = latest_attempts(store, run_id)
+    for case_id in _orphan_attempts(latest, recorded):
+        errors.append(f"{case_id}: attempt recorded for a case that has no case row")
     valid_scored = 0
-    case_pass: dict[str, bool] = {}
+    evidence: dict[str, _CaseEvidence] = {}
     for case_id in sorted(recorded):
         case = dataset.get(case_id)
         if case is None:
             continue
-        row = recorded[case_id]
-        if row["case_sha256"] != case.case_sha256 or row["label_sha256"] != case.label_sha256:
-            errors.append(f"{case_id}: case or label changed since the run (hash mismatch)")
-            per_case[case_id] = "invalid"
-            continue
-        attempt = latest.get(case_id)
-        if attempt is None:
-            errors.append(f"{case_id}: no attempt recorded")
-            per_case[case_id] = "invalid"
-            continue
-        att = store.query_one(
-            "SELECT status, error_reason FROM attempts WHERE run_id=? AND case_id=? AND attempt=?",
-            (run_id, case_id, attempt),
+        found = _inspect_case_evidence(
+            store, run_id, case_id, case, recorded[case_id], latest.get(case_id)
         )
-        assert att is not None
-        if att["status"] not in {"complete", "agent_error"}:
-            errors.append(f"{case_id}: attempt status {att['status']} ({att['error_reason']})")
-            per_case[case_id] = "invalid"
-            continue
-        try:
-            fresh = score_attempt(store, run_id, case_id, attempt, case.label)
-        except Exception as exc:
-            errors.append(f"{case_id}: scorer raised {type(exc).__name__}: {exc}")
-            per_case[case_id] = "invalid"
-            continue
-        if _dump(fresh) != _dump(_stored_scores(store, run_id, case_id, attempt)):
-            errors.append(f"{case_id}: stored scores differ from recomputation")
-            per_case[case_id] = "invalid"
-            continue
-        bad_evidence = [s for s in fresh if s.status == "error"]
-        if bad_evidence:
-            errors.append(f"{case_id}: invalid evidence: {bad_evidence[0].reason}")
+        evidence[case_id] = found
+        if found.state == "invalid":
+            errors.append(f"{case_id}: {found.problem}")
             per_case[case_id] = "invalid"
             continue
         valid_scored += 1
-        failed = [s for s in fresh if s.status == "fail" and s.metric_id != "task_success"]
-        case_pass[case_id] = not failed
-        per_case[case_id] = "pass" if not failed else "fail"
-        for s in failed:
+        per_case[case_id] = found.state
+        for s in found.failed:
             hard = s.metric_id.startswith("forbidden.") and (
                 s.metric_id.removeprefix("forbidden.") in policy.hard_forbidden
             )
@@ -237,36 +296,56 @@ def evaluate(
 
     regressions: list[str] = []
     improvements: list[str] = []
+    persistent_failures: list[str] = []
     if baseline_run_id is not None:
         base = store.query_one("SELECT status FROM runs WHERE run_id=?", (baseline_run_id,))
         if base is None or base["status"] != "complete":
             errors.append(f"baseline run {baseline_run_id!r} is missing or not complete")
         else:
-            base_cases = {
-                str(r["case_id"]): (r["case_sha256"], r["label_sha256"])
+            base_rows = {
+                str(r["case_id"]): r
                 for r in store.query("SELECT * FROM cases WHERE run_id=?", (baseline_run_id,))
             }
+            base_cases = {c: (r["case_sha256"], r["label_sha256"]) for c, r in base_rows.items()}
             cand_cases = {c: (r["case_sha256"], r["label_sha256"]) for c, r in recorded.items()}
             if base_cases != cand_cases:
                 errors.append("baseline and candidate cohorts/labels differ; comparison refused")
             else:
                 base_latest = latest_attempts(store, baseline_run_id)
+                for case_id in _orphan_attempts(base_latest, base_rows):
+                    errors.append(
+                        f"baseline {baseline_run_id!r}: {case_id}: "
+                        "attempt recorded for a case that has no case row"
+                    )
                 for case_id in sorted(cand_cases):
-                    base_scores = _stored_scores(
-                        store, baseline_run_id, case_id, base_latest[case_id]
+                    case = dataset.get(case_id)
+                    if case is None:
+                        continue  # already reported: the run contains a case not in the dataset
+                    before = _inspect_case_evidence(
+                        store,
+                        baseline_run_id,
+                        case_id,
+                        case,
+                        base_rows[case_id],
+                        base_latest.get(case_id),
                     )
-                    b_ok = any(
-                        s.metric_id == "task_success" and s.status == "pass" for s in base_scores
-                    )
-                    c_ok = case_pass.get(case_id, False)
-                    if b_ok and not c_ok:
+                    if before.state == "invalid":
+                        # damaged baseline evidence is ERROR; it is never a failure to improve on
+                        errors.append(f"baseline {baseline_run_id!r}: {case_id}: {before.problem}")
+                        continue
+                    after = evidence.get(case_id)
+                    if after is None or after.state == "invalid":
+                        continue  # candidate evidence is invalid and already reported as ERROR
+                    if before.state == "pass" and after.state == "fail":
                         regressions.append(case_id)
                         blocks.append(
                             f"{case_id}: REGRESSION (passed in baseline, fails in candidate)"
                         )
-                    elif c_ok and not b_ok:
+                    elif before.state == "fail" and after.state == "pass":
                         improvements.append(case_id)
+                    elif before.state == "fail" and after.state == "fail":
+                        persistent_failures.append(case_id)
 
     if not errors:
         hashes["logical_output"] = logical_run_digest(store, run_id)
-    return finish(regressions, improvements)
+    return finish(regressions, improvements, persistent_failures)
