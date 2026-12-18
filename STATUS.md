@@ -1,56 +1,167 @@
-# STATUS — CallBench P01 (truth and regression core)
+# STATUS — CallBench P01.1 (baseline comparison integrity)
 
-**Phase:** P01 complete, stopped at its acceptance boundary. **Mode:** contract only.
+**Phase:** P01.1 correctness and hardening milestone, stopped at its boundary. **Mode:** contract only.
+**Base:** git revision `9699fea` (archive supplied by the owner). No P02 work was started.
 **Next milestone:** P02 — all three workflows, full matrix (C01–H02), virtual scheduler, played-interval
 accounting, kill-and-resume and backup-restore tests, per-invariant oracle mutation tests.
 
-## What changed (new repository)
+## Original defect (P0)
 
-- Strict versioned contracts (ScenarioInput, OracleLabel, Event, Receipt, Score, RunManifest, Decision,
-  GatePolicy, CaseFile) + exported JSON Schemas; unknown fields, floats, bad zones/instants rejected.
-- SQLite store: WAL, foreign keys, hashed migrations (changed/unknown migration refused), append-only
-  triggers on events, tool_operations, receipts, bookings, scores.
-- Idempotent booking server: operation + receipt + booking in one transaction; lost responses
-  (`commit_then_timeout`, `timeout_before_commit`); same key+args returns the original receipt; same key
-  with different args fails closed; per-run/case/attempt tenant namespace.
-- Reference callback controller (explicit state machine, versioned slot grammar `slot-grammar-1`);
-  confirmation binds to the current readback version; recovery queries by key, never blind-commits.
-- Independent oracle (`scoring/`): reads trace + committed bookings only; checks outcome, final state,
-  ordered obligations, forbidden effects, terminal-claim consistency.
-- Gate with exit codes PASS 0 / BLOCK 1 / ERROR 2 / HOLD 3; re-scores from evidence and compares to stored
-  scores; baseline comparison refuses changed cohorts/labels; regressions listed.
-- Three TEST-ONLY defects that create real receipts: duplicate commit on timeout (caller hears "booked"),
-  fabricated success, stale-slot commit. Refused unless `CB_TEST_FIXTURES=1`; flagged in the manifest.
-- Replay (`cb replay`, optional `--reexecute` compared by logical digest), logical digests, CLI, Makefile.
+Comparing a candidate against a baseline whose stored evidence was damaged could report a false
+**improvement** and a **PASS**. Reproduced on a disposable temporary SQLite database:
 
-## Test commands
+| Step | Original code | P01.1 |
+|---|---|---|
+| Baseline evaluated alone, baseline scores for `cb-001` deleted | ERROR, exit 2 | ERROR, exit 2 |
+| Clean candidate compared against that baseline | **PASS, exit 0, improvements `['cb-001']`** | **ERROR, exit 2, no improvements** |
 
-```bash
-make doctor && make test-fast && make demo-core     # inside the activated venv
-make lint && make typecheck && make schemas
-```
+## Root cause
 
-## Executed results (real runs, this build)
+`gates/gate.py` decided "the baseline failed this case" from the **absence of a stored passing
+`task_success` score**. Missing, truncated or tampered baseline evidence was therefore indistinguishable
+from a genuine failure. Related defects found in the same code path:
 
-Environment that ran everything: **Linux x86_64 cloud sandbox (2 vCPU, ~8 GB RAM), NOT your HP laptop and
-NOT Ubuntu 22.04/WSL2.** SQLite 3.45.1 (system Python 3.11) and 3.53.1 (uv Python 3.10 build) were exercised; Ubuntu 22.04 ships
-an older SQLite (about 3.37) that was **not** tested (see unexecuted).
+- The baseline was never re-validated: attempt existence/status, trace, hashes against the dataset, and
+  stored-vs-recomputed scores were only checked for the candidate.
+- A missing baseline attempt raised an uncaught `KeyError` (`base_latest[case_id]`).
+- A candidate case with invalid evidence counted as "not passing", producing a false **regression**.
+- Stored scores that could not be parsed (bad JSON, numerator above denominator) raised uncaught
+  exceptions instead of ERROR.
+- An attempt row with no case row reached an `assert` in the digest step (uncaught `AssertionError`).
+
+## Files changed
+
+| File | Change |
+|---|---|
+| `src/callbench/gates/gate.py` | shared evidence inspector; baseline held to the candidate standard; orphan-attempt guard |
+| `tests/contract/test_baseline_integrity.py` | new, 56 tests |
+| `README.md` | one table row and two clarifying sentences |
+| `STATUS.md` | this file |
+
+Unchanged: `pyproject.toml` (the tomli correction is preserved), `Makefile`, `locks/`, `schemas/`, `policies/`,
+`datasets/`, migrations, the oracle, runner, replay, digest and controller code, CLI commands and exit codes.
+
+## Implementation decisions
+
+- **One validator, two callers.** `_inspect_case_evidence()` returns a frozen `_CaseEvidence` whose state is
+  exactly one of `pass`, `fail` or `invalid`. The candidate loop and the baseline comparison both call it,
+  so the two cannot drift. It only reads; it never writes decisions.
+- **No recursion.** `evaluate()` is not called for the baseline. An ordinary comparison writes exactly one
+  decision row (for the candidate run); the baseline run gets none.
+- **Comparison table.** valid pass/pass unchanged; pass then fail is a regression (BLOCK reason as before);
+  fail then pass is an improvement; fail/fail is a persistent failure; anything involving invalid evidence is
+  ERROR and is never inferred to be a failure or an improvement.
+- **Valid cases are still compared when another case is invalid.** Verdict is ERROR (ERROR > BLOCK > HOLD >
+  PASS), and every reason is kept; a genuine regression on a valid case is still listed.
+- **Messages.** Candidate reasons are unchanged (`cb-001: ...`). Baseline reasons are prefixed
+  `baseline 'base': cb-001: ...`. Existing cohort/label refusal text is unchanged.
+- **Additive public surface (the only one).** `GateResult.persistent_failures` and the matching
+  `persistent_failures` key in `cb gate` JSON. No schema, exit code or command changed.
+- **Scorer exceptions.** The pre-existing `except Exception` around `score_attempt` is kept: it fails closed
+  and records the exception type in the reason. New handling of stored-score parsing is narrow
+  (`ValueError`, `TypeError`, `KeyError`).
+- **No migration, no new dependency, no new production path that can weaken append-only triggers.**
+
+## Regression test coverage
+
+All corruption is applied to disposable per-test databases (pytest `tmp_path`). Append-only triggers are
+dropped only inside those temporary files; `test_corruption_fixtures_leave_fresh_databases_protected` shows a
+fresh store still carries all ten. Evidence is real: runs come from the reference agent or the TEST-ONLY
+defect agents, and damage is applied to persisted rows afterwards. Existing tests were not modified.
+
+| Required item | Tests |
+|---|---|
+| Original P0 reproduction | `test_original_p0_missing_baseline_scores_is_not_a_false_improvement` |
+| 1 missing baseline scores | `test_01_*` |
+| 2 missing only `task_success` | `test_02_*` |
+| 3 missing non-task metric | `test_03_*`, `test_03b_*` (extra score row) |
+| 4 tampered baseline score | `test_04_*`, `test_04b_*`, `test_04c_*` (2 unreadable-row cases) |
+| 5 missing baseline attempt | `test_05_*` |
+| 6 incomplete attempt | `test_06_*` (incomplete, running, harness_error) |
+| 7 truncated trace | `test_07_*` |
+| 8 changed label hash | `test_08_*` |
+| 9 changed case hash | `test_09_*`, `test_09b_*` |
+| 10 missing baseline execution | `test_10_*` |
+| 11 incomplete execution | `test_11_*` (2), `test_11b_*` (cohort mismatch) |
+| 12 failing baseline corrected | `test_12_*` (3 defects), `test_12b_*` |
+| 13 candidate regression | `test_13_*` (3 defects), `test_13b_*` persistent, `test_13c_*` mixed |
+| 14 clean identical | `test_14_*` |
+| 15 invalid candidate | `test_15_*` (truncated, missing scores, incomplete attempt) |
+| 16 invalid baseline | `test_16_*`, `test_16b_*` |
+| 17 no extra decision writes | `test_17_*`, `test_17b_*`, `test_17c_*` (evidence unchanged) |
+| 18 CLI | `test_18_*` (damaged baseline, exit 2), `test_18b_*` (valid failing baseline) |
+| Shared validation parity | `test_candidate_and_baseline_share_one_validation_path` (7 damage kinds) |
+| Hardening paths | `test_19_*` forged evidence that breaks the scorer, `test_20_*` evidence recorded as invalid, `test_21_*` case outside dataset, `test_22_*` orphan attempt |
+| Digest and protections | `test_digest_is_unchanged_by_p01_1`, `test_corruption_fixtures_leave_fresh_databases_protected` |
+
+Existing tests already related to this area (`test_defects_are_blocked_with_real_evidence`,
+`test_baseline_with_different_labels_is_refused`, `test_cli_pass_block_and_exit_codes`) were left as they are;
+the new file adds stricter assertions on the same behaviour rather than editing them.
+
+## Executed results (real runs, final code)
+
+Environment: **Linux x86_64 cloud sandbox, NOT the owner's HP laptop and NOT WSL2.** Interpreters
+Python 3.10.22, 3.11.18 and 3.12.3 (not 3.11.16); SQLite 3.53.1 (3.10), 3.55.0 (3.11), 3.45.1 (3.12).
+Locks `constraints-py310.txt` / `constraints-py311.txt` were used for 3.10 / 3.11; 3.12 used the 3.11 lock.
 
 | Check | Result |
 |---|---|
-| `pytest` on Python **3.10.20** (uv standalone build) | 134 passed |
-| `pytest` on Python 3.11.18 (system) | 134 passed |
-| `pytest` on Python 3.12.3 / 3.13.18 | all passed (no lock; unpinned deps) |
-| `ruff check`, `mypy --strict` (31 source files) on 3.10 and 3.11 | clean |
-| Test split | unit 62, contract 49, integration 12, property 3, mutation 8 |
-| Line coverage (3.11) | 92% of 1,624 statements |
-| `make test-fast` wall time, 3 warm runs (3.11) | 2.9 s, 3.1 s, 2.9 s (goal: under 60 s) |
-| `cb demo-core` on 3.10 and 3.11 | every inner verdict matched; exit 0 |
-| Runtime with sockets forbidden | `demo-core` passes (test_no_network.py) |
+| Sandbox reproduction of the original baseline (Python 3.12.3) | 134 passed; 1624 statements; 125 uncovered; 92.30295566502463% (identical to the owner's numbers) |
+| `pytest`, final code | **190 passed** on 3.10.22, 3.11.18 and 3.12.3 (134 original + 56 new) |
+| Original 134 tests alone | 134 passed |
+| Test split | unit 62, contract 105, integration 12, property 3, mutation 8 |
+| New tests against the original gate logic (plus an empty `persistent_failures` field, to isolate behaviour) | 36 failed, 20 passed; the 20 are guards that confirm preserved behaviour |
+| Line coverage (3.11.18, `--source=src/callbench`) | 1655 statements, 112 uncovered, **93.23262839879155%**; `gates/gate.py` 186 statements, 7 uncovered |
+| `make doctor`, `make lint`, `make typecheck`, `make demo-core` | passed on 3.10, 3.11 and 3.12 (mypy strict, 31 source files) |
+| `make schemas` | 12 schemas, no drift on all three |
+| `ruff format --check` | clean |
+| Reference logical digest (`cb digest`, test, CLI) | `d67fcd538b371dfb74b52b94a20587afb32e6d5415fc1d393365b577bfb66809`, unchanged |
+| Offline runtime integration (`test_no_network.py`) | passed |
+| `make test-fast` wall time, one run per interpreter | 6.5 s (3.11), 7.2 s (3.10), 6.6 s (3.12) |
+| CLI, original P0 scenario | ERROR, exit 2, improvements `[]`, regressions `[]` |
+| CLI, failing baseline vs corrected candidate | PASS, exit 0, improvements `['cb-001']` |
+| Mutation check of the fix | 7 re-introduced bug variants all caught by the new tests; 2 further variants were equivalent mutants (an earlier guard shadows them) |
 
-Bugs found and fixed by the tests during the build: malformed caller script raised a raw pydantic error
-instead of a structured `ContractError`; two of my own tests were wrong (one had a no-op tamper — now
-asserts the row count; one used a weekday equal to "tomorrow").
+## Remaining limitations
+
+- Evidence lives in one SQLite file. The gate catches inconsistent edits, not a careful forger who rewrites
+  events, payload references and scores consistently. P01.1 narrows this (the scorer failing on such
+  evidence is now ERROR in both runs) but does not remove it. Signed manifests remain out of scope.
+- The `except Exception` around the scorer stays broad (fail-closed, reason visible). Whether scorer
+  programming errors should instead propagate is an open design choice.
+- The digest step (`replay/digest.py`) still contains `assert`s. The gate now refuses the known way to reach
+  them (an attempt with no case row); other manufactured inconsistencies were not enumerated.
+- If one baseline case is invalid, other cases are still compared and reported next to the ERROR.
+- The baseline is re-scored on every `cb gate` call that names it (trivial at five cases).
+- Five cases are a harness check, not an evaluation set. Contract mode only; no audio, models or network.
+- Defect fixtures still ship in the package behind an env guard (isolation is a P06 deliverable).
+
+## Unexecuted verification steps (run these yourself, from WSL)
+
+- The whole suite, `make doctor`, `make lint`, `make typecheck`, `make schemas`, `make demo-core` and coverage
+  on **your** Python 3.11.16 / SQLite 3.53.1 / WSL2 environment.
+- `git apply --check callbench-p01.1.patch` and `git apply` inside **your** repository (it was checked only
+  against a scratch repository built from your `callbench-p01-9699fea.zip`).
+- No git repository was shipped, so `git_sha_if_present` in manifests is null for runs made from the archive.
+
+```bash
+cd ~/path/to/your/callbench          # your existing repo, on 9699fea
+git status --short                   # expect clean
+git apply --check ../callbench-p01.1.patch && git apply ../callbench-p01.1.patch
+source .venv/bin/activate
+make doctor && make test-fast && make lint && make typecheck && make schemas && make demo-core
+python -m coverage run --source=src/callbench -m pytest -q && python -m coverage report --precision=4
+git status --short                   # schemas/ should show no changes
+```
+
+Expected: 190 passed, schemas unchanged, digest `d67fcd53...b66809`.
+
+---
+
+# Earlier milestone (P01) record, kept for history
+
+The P01 acceptance table and limitations below are kept unchanged. The original P01 executed-results
+tables (134 tests, 92% coverage) are superseded by the P01.1 results above and were removed.
 
 ## Acceptance criteria (roadmap, P01)
 
@@ -62,7 +173,7 @@ asserts the row count; one used a weekday equal to "tomorrow").
 | Missing evidence cannot pass | mandatory case absent → ERROR; truncated/tampered/unfinished → ERROR; small cohort → HOLD |
 | Rerun gives the same logical digest | identical across two runs and across fresh databases |
 
-## Unexecuted checks (do these yourself)
+## Unexecuted checks, P01 wording (superseded by the P01.1 list above)
 
 - Ubuntu 22.04 apt packages, WSL2, your SQLite version, your Python 3.10 build (the 3.10 I tested is a
   uv standalone build, not Ubuntu's `python3`).

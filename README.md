@@ -13,6 +13,7 @@ All demo content follows a simulated policy; there is no real insurance advice, 
 | The defect produces **two real receipts** in the store, not a prewritten score | `test_duplicate_defect_creates_two_actual_receipts_not_a_prewritten_score` |
 | An invalid oracle label is an **ERROR** (exit 2), never a pass | `test_invalid_label_is_a_label_error_and_cli_exits_2`, `test_gate_errors_when_label_changes_after_run` |
 | Missing, truncated, tampered or unfinished evidence can never PASS | `test_mandatory_case_not_run_is_error`, `test_truncated_trace_is_error_not_a_pass`, `test_tampered_*` |
+| A damaged, missing or unfinished **baseline** is an ERROR (exit 2), never a false improvement; a genuinely failing baseline still compares | `tests/contract/test_baseline_integrity.py` |
 | Changing the expected truth makes the same trace fail | `test_changing_expected_truth_makes_the_same_trace_fail` (6 mutations) |
 | A rerun has the same **logical digest** (wall clocks/run ids excluded) | `test_rerun_has_identical_logical_digest_but_different_wall_clock` |
 | The scorer cannot see agent code; the agent cannot see labels | `tests/unit/test_isolation.py` (AST import checks) |
@@ -59,7 +60,9 @@ cb demo-core                                                 # clean pass + bloc
 ```
 
 Make targets: `setup`, `doctor`, `test-fast`, `demo-core` (plus `lint`, `typecheck`, `schemas`).
-Every command has `--help`; errors are JSON on stderr with exit code 2; `cb gate` prints a JSON decision.
+Every command has `--help`; errors are JSON on stderr with exit code 2; `cb gate` prints a JSON decision
+plus `regressions`, `improvements` and `persistent_failures` (valid failure in both runs). The baseline is
+held to the same evidence checks as the candidate: damaged baseline evidence is ERROR, never a failure to improve on.
 Data lives under `$CB_HOME` (default `~/.local/share/callbench`), never in the source tree.
 `cb demo-core` prints its run directory.
 
@@ -77,7 +80,7 @@ src/callbench/
   tools/         BookingServer (executor, idempotent) + ToolClient (observer)
   controller/    reference agent state machine + slot grammar (agent side)
   scoring/       independent oracle (reads trace + committed bookings only)
-  gates/         gate: re-scores from evidence, never trusts stored scores
+  gates/         gate: re-scores candidate AND baseline from evidence, never trusts stored scores
   replay/        runner, replayer, logical digests
   testing/       TEST-ONLY defective agents (refused unless CB_TEST_FIXTURES=1)
 datasets/contract/  five authored cases (cb-001 is the roadmap's example)
