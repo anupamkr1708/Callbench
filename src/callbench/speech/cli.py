@@ -230,7 +230,13 @@ def register(
                 or not {"model.bin", "config.json", "tokenizer.json"} <= asset.files.keys()
             ):
                 raise ModelAssetError("invalid pinned model provenance or incomplete inventory")
-            models.append((name, asset, FasterWhisperEngine(asset, d, cpu_threads=a.cpu_threads)))
+            models.append(
+                (
+                    name,
+                    asset,
+                    FasterWhisperEngine(asset, d, cpu_threads=a.cpu_threads, beam_size=a.beam_size),
+                )
+            )
         store = store_fn(a)
         try:
             verify_inputs(store, home_fn(a), a.run_id)
@@ -357,6 +363,9 @@ def register(
     p.add_argument("--run-id", required=True)
     p.add_argument("--models", default="tiny.en,base.en")
     p.add_argument("--cpu-threads", type=int, default=0)
+    p.add_argument(
+        "--beam-size", type=int, default=5, help="explicit beam width (roadmap 1, legacy 5)"
+    )
     p.add_argument("--no-cache", action="store_true")
     p = add("score", score, "compute exact WER / entity / timing metrics")
     p.add_argument("--run-id", required=True)

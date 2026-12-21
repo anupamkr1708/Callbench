@@ -331,10 +331,12 @@ def run_asr(
     if store.query_one("SELECT 1 FROM asr_predictions WHERE run_id=?", (run_id,)):
         raise AssetError("predictions already exist; build a fresh run id before retrying")
     summary: dict[str, Any] = {"models": {}}
-    pdig, rdig = params_digest(), runtime_digest()
+    rdig = runtime_digest()
     for name, asset, engine in models:  # strictly sequential: one model in memory at a time
         if engine.engine_kind == "test-double" and not allow_test_doubles:
             raise SpeechToolError(f"engine for {name} is a test double; real evaluation refuses it")
+        beam_size = getattr(engine, "beam_size", 5)
+        pdig = params_digest(beam_size)
         mdig = assets.register_model(store, asset)
         reset_ok = reset_hwm()
         rss0 = rss_kb()
@@ -449,6 +451,9 @@ def run_asr(
             "from_cache": cached,
             "stale_cache_entries_not_reused": stale,
             "model_asset_digest": mdig,
+            "beam_size": beam_size,
+            "params_digest": pdig,
+            "cpu_threads": getattr(engine, "cpu_threads", None),
         }
     store.execute("UPDATE speech_runs SET status='complete' WHERE run_id=?", (run_id,))
     return summary

@@ -2,7 +2,7 @@
 
 * Models load from a LOCAL directory only (`local_files_only=True`); the directory is verified against the
   lock file before use, so a changed model can never be used silently.
-* Decoding is pinned and recorded: language `en`, beam 5, temperature 0.0 (a single value, so no stochastic
+* Decoding is pinned and recorded: language `en`, explicit beam width (legacy default 5), temperature 0.0 (a single value, so no stochastic
   fallback), `condition_on_previous_text=False`, no VAD filter, no initial prompt.
 * The segment generator is consumed FULLY inside the timed region: lazy decoding cannot hide cost.
 * Models run one at a time. `unload()` drops the model and collects garbage before the next load.
@@ -43,10 +43,16 @@ DECODE_PARAMS: dict[str, Any] = {
 }
 
 
-def params_digest() -> str:
+def decode_params(beam_size: int) -> dict[str, Any]:
+    if type(beam_size) is not int or beam_size < 1:
+        raise SpeechToolError("beam size must be a positive integer")
+    return {**DECODE_PARAMS, "beam_size": beam_size}
+
+
+def params_digest(beam_size: int = 5) -> str:
     """Digest of the decode parameters. Floats are rendered as their exact repr: canonical JSON has no floats."""
     return digest_of(
-        {k: (repr(v) if isinstance(v, float) else v) for k, v in DECODE_PARAMS.items()}
+        {k: (repr(v) if isinstance(v, float) else v) for k, v in decode_params(beam_size).items()}
     )
 
 
@@ -96,12 +102,16 @@ class AsrEngine(Protocol):
 class FasterWhisperEngine:
     engine_kind = "faster-whisper"
 
-    def __init__(self, asset: ModelAsset, model_dir: Path, *, cpu_threads: int = 0) -> None:
+    def __init__(
+        self, asset: ModelAsset, model_dir: Path, *, cpu_threads: int = 0, beam_size: int = 5
+    ) -> None:
         if asset.compute_type != COMPUTE_TYPE:
             raise ModelAssetError(
                 f"model {asset.name} is locked for {asset.compute_type}, expected {COMPUTE_TYPE}"
             )
         self.asset, self.model_dir, self.cpu_threads = asset, model_dir, cpu_threads
+        decode_params(beam_size)
+        self.beam_size = beam_size
         self._model: Any = None
 
     def load(self) -> None:
@@ -131,7 +141,11 @@ class FasterWhisperEngine:
         if pcm.rate != 16000:
             raise SpeechToolError("Whisper input must be 16 kHz")
         audio = pcm.samples.astype(np.float32) / 32768.0
-        kwargs = {k: v for k, v in DECODE_PARAMS.items() if k not in {"compute_type", "device"}}
+        kwargs = {
+            k: v
+            for k, v in decode_params(self.beam_size).items()
+            if k not in {"compute_type", "device"}
+        }
         segments, info = self._model.transcribe(audio, **kwargs)
         segs = [
             {
