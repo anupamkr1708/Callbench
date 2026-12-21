@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from callbench.errors import CallBenchError, ModelAssetError, SpeechToolError
 
-DEFAULT_SPEC = "datasets/speech/items.json"
+DEFAULT_SPEC = "datasets/speech/smoke.json"
 DEFAULT_LOCK = "models/models.lock.json"
 DEFAULT_ROOT = "models"
 KNOWN_MODELS = {
@@ -33,9 +35,25 @@ def fetch_model(name: str, root: Path, revision: str | None) -> dict[str, Any]:
         from huggingface_hub import HfApi, snapshot_download
 
         repo = KNOWN_MODELS[name]
-        info = HfApi().model_info(repo, revision=revision)
+        info: Any = HfApi().model_info(repo, revision=revision, files_metadata=True)
         sha = str(info.sha)
         dest = root / name
+        card = getattr(info, "card_data", None)
+        licence = str(getattr(card, "license", None) or "unknown").lower()
+        if licence != "mit" or not re.fullmatch("[a-f0-9]{40}", sha):
+            raise ModelAssetError(f"{repo}: expected MIT metadata and immutable revision, got {licence}, {sha}")
+        required = {"model.bin", "tokenizer.json", "config.json"}
+        files: dict[str, Any] = {
+            f.rfilename: f.size for f in (info.siblings or [])
+            if f.rfilename in required | {"preprocessor_config.json"} or f.rfilename.startswith("vocabulary.")
+        }
+        if not required <= files.keys() or not any(k.startswith("vocabulary.") for k in files):
+            raise ModelAssetError(f"{repo}: incomplete model inventory")
+        if any(not isinstance(size, int) or size <= 0 for size in files.values()):
+            raise ModelAssetError("missing model file sizes")
+        if dest.exists() and any(dest.iterdir()):
+            raise ModelAssetError("model directory occupied; verify existing lock or use a fresh root")
+        print(f"{repo}@{sha} {licence} {sum(int(n) for n in files.values() if n is not None)} bytes -> {dest}", file=sys.stderr, flush=True)
         snapshot_download(
             repo_id=repo,
             revision=sha,
@@ -48,8 +66,11 @@ def fetch_model(name: str, root: Path, revision: str | None) -> dict[str, Any]:
                 "preprocessor_config.json",
             ],
         )
-        card = getattr(info, "card_data", None)
-        licence = str(getattr(card, "license", None) or "unknown")
+        found = scan_model_dir(dest)
+        if {key: meta["size"] for key, meta in found.items()} != files:
+            raise ModelAssetError("downloaded inventory does not match the pinned revision")
+    except ModelAssetError:
+        raise
     except Exception as exc:
         raise SpeechToolError(
             f"could not download {name}: {type(exc).__name__}: {str(exc)[:200]}. This needs network access to huggingface.co."
@@ -60,7 +81,9 @@ def fetch_model(name: str, root: Path, revision: str | None) -> dict[str, Any]:
         "revision": sha,
         "compute_type": "int8",
         "license": licence,
-        "files": scan_model_dir(dest),
+        "files": found,
+        "source": f"https://huggingface.co/{repo}/tree/{sha}",
+        "runtime": "faster-whisper CPU int8",
         "fetched_utc": utc_now_iso(),
     }
 
@@ -69,6 +92,10 @@ def _lock_entry(lock: dict[str, Any], name: str) -> dict[str, Any]:
     entry = lock["models"].get(name)
     if entry is None:
         raise ModelAssetError(f"model {name!r} is not in the lock file")
+    if name not in KNOWN_MODELS or entry.get("name") != name:
+        raise ModelAssetError("model name does not match its lock")
+    if str(entry.get("license", "")).lower() != "mit":
+        raise ModelAssetError("model license must be MIT for this inventory")
     return dict(entry)
 
 
@@ -130,6 +157,26 @@ def register(
         emit(report)
         return 0
 
+    def recording(a: argparse.Namespace) -> int:
+        from callbench.speech.inventory import import_recording
+
+        store = store_fn(a)
+        try:
+            emit(import_recording(store, home_fn(a), a.run_id, a.audio, a.transcript, a.entities))
+            return 0
+        finally:
+            store.close()
+
+    def verify_audio(a: argparse.Namespace) -> int:
+        from callbench.speech.inventory import verify_inputs
+
+        store = store_fn(a)
+        try:
+            emit(verify_inputs(store, home_fn(a), a.run_id))
+            return 0
+        finally:
+            store.close()
+
     def build(a: argparse.Namespace) -> int:
         from callbench.speech.pipeline import build_frozen_inputs, load_spec
 
@@ -158,28 +205,37 @@ def register(
     def asr(a: argparse.Namespace) -> int:
         from callbench.speech.asr import FasterWhisperEngine
         from callbench.speech.assets import load_lock, verify_model
+        from callbench.speech.inventory import verify_inputs
         from callbench.speech.pipeline import run_asr
 
         lock = load_lock(Path(a.lock))
         models = []
         for name in a.models.split(","):
             d = Path(a.model_root) / name
-            asset = verify_model(
-                d, _lock_entry(lock, name)
-            )  # raises on any missing, extra or changed file
+            entry = _lock_entry(lock, name)
+            asset = verify_model(d, entry)
+            if "repo" in entry and (
+                entry["repo"] != KNOWN_MODELS[name]
+                or not re.fullmatch("[a-f0-9]{40}", asset.revision)
+                or not {"model.bin", "config.json", "tokenizer.json"} <= asset.files.keys()
+            ):
+                raise ModelAssetError("invalid pinned model provenance or incomplete inventory")
             models.append((name, asset, FasterWhisperEngine(asset, d, cpu_threads=a.cpu_threads)))
         store = store_fn(a)
         try:
+            verify_inputs(store, home_fn(a), a.run_id)
             emit(run_asr(store, home_fn(a), a.run_id, models, use_cache=not a.no_cache))
             return 0
         finally:
             store.close()
 
     def score(a: argparse.Namespace) -> int:
+        from callbench.speech.inventory import verify_inputs
         from callbench.speech.pipeline import compute_scores, persist_scores
 
         store = store_fn(a)
         try:
+            verify_inputs(store, home_fn(a), a.run_id)
             rows = compute_scores(store, a.run_id)
             emit(
                 {
@@ -193,10 +249,12 @@ def register(
             store.close()
 
     def report(a: argparse.Namespace) -> int:
+        from callbench.speech.inventory import verify_inputs
         from callbench.speech.pipeline import render_report
 
         store = store_fn(a)
         try:
+            verify_inputs(store, home_fn(a), a.run_id)
             data, md = render_report(store, a.run_id)
             out = Path(a.out_dir)
             out.mkdir(parents=True, exist_ok=True)
@@ -210,16 +268,26 @@ def register(
             store.close()
 
     def fetch(a: argparse.Namespace) -> int:
+        from callbench.speech.assets import load_lock, verify_model
+
         root, lock_path = Path(a.model_root), Path(a.lock)
         lock: dict[str, Any] = (
-            json.loads(lock_path.read_text())
+            load_lock(lock_path)
             if lock_path.is_file()
             else {"version": 1, "models": {}}
         )
-        for name in a.names.split(","):
-            lock["models"][name] = fetch_model(name, root, a.revision)
         lock_path.parent.mkdir(parents=True, exist_ok=True)
-        lock_path.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        for name in a.names.split(","):
+            if name in lock["models"]:
+                entry = _lock_entry(lock, name)
+                if a.revision and entry["revision"] != a.revision:
+                    raise ModelAssetError("revision changed; use a new model root and lock")
+                verify_model(root / name, entry)
+                continue
+            lock["models"][name] = fetch_model(name, root, a.revision)
+            temp = lock_path.with_suffix(".tmp")
+            temp.write_text(json.dumps(lock, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+            temp.replace(lock_path)
         emit(
             {
                 "lock": str(lock_path),
@@ -261,6 +329,13 @@ def register(
         p.set_defaults(func=fn)
         return p
 
+    p = add("import-recording", recording, "import an authorized local recording and human labels")
+    p.add_argument("--run-id", required=True)
+    p.add_argument("--audio", type=Path, required=True)
+    p.add_argument("--transcript", type=Path, required=True)
+    p.add_argument("--entities", type=Path)
+    p = add("verify-assets", verify_audio, "verify frozen audio and reference bindings")
+    p.add_argument("--run-id", required=True)
     add("doctor", doctor, "check tools, libraries, licences and verified models")
     p = add("build", build, "synthesise, normalise, degrade and FREEZE evaluation audio")
     p.add_argument("--run-id", required=True)

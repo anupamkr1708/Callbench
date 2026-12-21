@@ -237,11 +237,8 @@ def evaluate(
     holds: list[str] = []
     per_case: dict[str, str] = {}
     cohort = digest_of(sorted((c.case_id, c.case_sha256, c.label_sha256) for c in dataset.values()))
-    wpolicy, wpolicy_hash = (
-        (workflow_policy, digest_of(workflow_policy.model_dump(mode="json")))
-        if workflow_policy is not None
-        else load_workflow_policy()
-    )
+    wpolicy = workflow_policy if workflow_policy is not None else load_workflow_policy()[0]
+    wpolicy_hash = digest_of(wpolicy.model_dump(mode="json"))
     any_v2 = any(isinstance(c, CompiledCaseV2) for c in dataset.values())
     if any_v2 and not all(isinstance(c, CompiledCaseV2) for c in dataset.values()):
         raise PolicyError("a dataset must not mix schema 1 and schema 2 cases")
@@ -252,9 +249,7 @@ def evaluate(
             "policy": policy.model_dump(mode="json"),
             "scorer": SCORER_V2,
             "receipts": RECEIPT_V2,
-            "workflow_policy": wpolicy_hash
-            if workflow_policy is not None
-            else wpolicy.policy_version,
+            "workflow_policy": wpolicy_hash,
         }
     )
     hashes: dict[str, str] = {"cohort": cohort, "policy": ruleset}
@@ -315,6 +310,27 @@ def evaluate(
     if run["status"] != "complete":
         errors.append(f"run {run_id!r} is {run['status']!r}, not complete")
         return finish()
+
+    if any_v2:
+        for rid in (run_id, baseline_run_id):
+            if rid is None:
+                continue
+            row = store.query_one(
+                "SELECT manifest_json, manifest_sha256 FROM runs WHERE run_id=?", (rid,)
+            )
+            if row is None:
+                continue  # missing baselines are handled below
+            body = str(row["manifest_json"])
+            try:
+                valid = (
+                    sha256_hex(body) == row["manifest_sha256"]
+                    and json.loads(body).get("policy_hash") == wpolicy_hash
+                )
+            except (ValueError, AttributeError):
+                valid = False
+            if not valid:
+                errors.append(f"run {rid!r} manifest or workflow policy mismatch")
+                return finish()
 
     recorded = {
         str(r["case_id"]): r for r in store.query("SELECT * FROM cases WHERE run_id=?", (run_id,))

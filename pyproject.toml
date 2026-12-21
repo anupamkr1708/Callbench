@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "callbench"
 version = "0.1.0"
-description = "CallBench P01: truth and regression core for offline voice-agent release testing (contract mode)"
+description = "Offline regression testing for voice-agent workflows and speech components"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -17,7 +17,8 @@ dependencies = [
 
 [project.optional-dependencies]
 speech = [
-  "numpy>=1.26",
+  "numpy>=2.1",
+  "huggingface-hub>=0.25",
   "scipy>=1.11",
   "faster-whisper>=1.0",
 ]

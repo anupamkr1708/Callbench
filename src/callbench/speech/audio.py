@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from numpy.typing import NDArray
 
 from callbench.errors import AudioError, SpeechToolError
 
@@ -26,7 +27,7 @@ SUBPROCESS_TIMEOUT_S = 120
 
 @dataclass(frozen=True)
 class Pcm:
-    samples: np.ndarray  # int16, shape (n,)
+    samples: NDArray[np.int16]  # int16, shape (n,)
     rate: int
 
     def __post_init__(self) -> None:

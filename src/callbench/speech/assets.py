@@ -43,7 +43,7 @@ def register_audio(store: Store, home: Path, pcm: Pcm, origin: dict[str, Any]) -
     else:
         tmp = d / f".{asset_id}.{uuid.uuid4().hex}.tmp"
         write_wav(tmp, pcm)
-        with open(tmp, "rb") as fh:
+        with open(tmp, "r+b") as fh:
             os.fsync(fh.fileno())
         if pcm_sha256(read_wav(tmp)) != asset_id:
             tmp.unlink(missing_ok=True)
@@ -129,7 +129,7 @@ def verify_model(directory: Path, lock_entry: dict[str, Any]) -> ModelAsset:
         + [
             f"changed {k}"
             for k in sorted(set(want) & set(found))
-            if want[k]["sha256"] != found[k]["sha256"]
+            if want[k]["sha256"] != found[k]["sha256"] or want[k].get("size") != found[k]["size"]
         ]
     )
     if problems:
@@ -166,7 +166,12 @@ def load_lock(path: Path) -> dict[str, Any]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ModelAssetError(f"cannot read model lock {path}: {exc}") from exc
-    if not isinstance(data, dict) or data.get("version") != 1 or "models" not in data:
+    if (
+        not isinstance(data, dict)
+        or data.get("version") != 1
+        or not isinstance(data.get("models"), dict)
+        or not all(isinstance(entry, dict) for entry in data["models"].values())
+    ):
         raise ModelAssetError("model lock has an unsupported format")
     return data
 

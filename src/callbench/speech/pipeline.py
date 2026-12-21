@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 from collections.abc import Sequence
+from dataclasses import asdict
 from fractions import Fraction
 from pathlib import Path
 from typing import Any, Literal
@@ -107,13 +109,28 @@ def build_frozen_inputs(
     *,
     accept_unverified_license: bool = False,
 ) -> dict[str, Any]:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", run_id):
+        raise ContractError("use a simple speech run name without path separators")
+    if not spec.items or not spec.conditions:
+        raise ContractError("a speech run requires items and conditions")
+    for keys in (
+        [e.tag for e in spec.engines],
+        [c.name for c in spec.conditions],
+        [item.item_id for item in spec.items],
+    ):
+        if len(keys) != len(set(keys)):
+            raise ContractError("duplicate engine, condition or item identifier")
     if store.query_one("SELECT 1 FROM speech_runs WHERE run_id=?", (run_id,)) is not None:
         raise AssetError(f"speech run {run_id!r} already exists; runs are immutable")
+    if not accept_unverified_license and any(e.engine == "flite" for e in spec.engines):
+        raise SpeechToolError("Flite voice licences are unverified; use eSpeak NG configurations")
     tools = {
         "ffmpeg": tool_version(["ffmpeg", "-version"]),
         "ffprobe": tool_version(["ffprobe", "-version"]),
         "espeak-ng": tts.espeak_info().version,
-        "flite": tts._flite_version(),
+        "flite": tts._flite_version()
+        if any(e.engine == "flite" for e in spec.engines)
+        else "unused",
     }
     conds = {c.name: c for c in spec.conditions}
     engines = {e.tag: e for e in spec.engines}
@@ -122,7 +139,9 @@ def build_frozen_inputs(
     with tempfile.TemporaryDirectory() as tmp:
         for it in spec.items:
             ref = _reference(it)
-            names = it.conditions or list(conds)
+            names = list(conds) if it.conditions is None else it.conditions
+            if not names or len(names) != len(set(names)):
+                raise ContractError("select nonempty distinct conditions")
             unknown = [n for n in names if n not in conds]
             if unknown:
                 raise ContractError(f"item {it.item_id}: unknown conditions {unknown}")
@@ -138,7 +157,10 @@ def build_frozen_inputs(
                 if not it.text:
                     raise ContractError(f"item {it.item_id}: tts items need text")
                 variants = []
-                for tag in it.engines if it.engines is not None else list(engines):
+                tags = it.engines if it.engines is not None else list(engines)
+                if not tags or len(set(tags)) != len(tags) or not set(tags) <= engines.keys():
+                    raise ContractError("select nonempty distinct known synthesis configurations")
+                for tag in tags:
                     e = engines[tag]
                     raw, norm = (
                         Path(tmp) / f"{it.item_id}.{tag}.raw.wav",
@@ -154,6 +176,7 @@ def build_frozen_inputs(
                             accept_unverified_license=accept_unverified_license,
                         )
                     native = ffprobe(raw)["streams"][0]
+                    native_pcm = read_wav(raw)
                     ffmpeg_normalize(raw, norm)
                     pcm = read_wav(norm)
                     again = Path(tmp) / f"{it.item_id}.{tag}.again.wav"
@@ -176,6 +199,10 @@ def build_frozen_inputs(
                             "tag": tag,
                             "engine": e.engine,
                             "native_rate": int(native["sample_rate"]),
+                            "native_samples": native_pcm.n,
+                            "voice": e.voice,
+                            "speed_wpm": e.speed or None,
+                            "output_sha256": pcm_sha256(pcm),
                             "synth_wall_us": us(sp.wall_s),
                             "audio_samples": st["samples"],
                             "deterministic": deterministic,
@@ -232,11 +259,15 @@ def build_frozen_inputs(
                             "entities": [[x.kind, x.value] for x in it.required_entities],
                         }
                     )
+    if not rows:
+        raise ContractError("empty speech run")
     manifest = {
+        "inputs_sha256": digest_of(sorted(rows, key=lambda r: (r["item_id"], r["condition"]))),
         "created_utc": utc_now_iso(),
         "dataset_digest": digest_of(spec.model_dump(mode="json")),
         "tools": tools,
         "tts": tts_report,
+        "source": "synthetic",
         "items": len(rows),
         "assets": len({r["asset_id"] for r in rows}),
         "environment": _environment(),
@@ -294,6 +325,11 @@ def run_asr(
     items = store.query(
         "SELECT * FROM speech_items WHERE run_id=? ORDER BY item_id, condition", (run_id,)
     )
+    names = [name for name, _, _ in models]
+    if not items or not names or len(names) != len(set(names)):
+        raise AssetError("need frozen inputs and distinct models")
+    if store.query_one("SELECT 1 FROM asr_predictions WHERE run_id=?", (run_id,)):
+        raise AssetError("predictions already exist; build a fresh run id before retrying")
     summary: dict[str, Any] = {"models": {}}
     pdig, rdig = params_digest(), runtime_digest()
     for name, asset, engine in models:  # strictly sequential: one model in memory at a time
@@ -315,7 +351,7 @@ def run_asr(
         }
         fresh = failed = cached = stale = 0
         try:
-            for idx, it in enumerate(items):
+            for it in items:
                 pcm = assets.load_audio(store, home, str(it["asset_id"]))  # re-hashed on every read
                 use = use_cache and engine.engine_kind != "test-double"
                 hit = (
@@ -352,7 +388,7 @@ def run_asr(
                         "cpu_us": us(sp.cpu_s),
                         "samples": pcm.n,
                         "rate": pcm.rate,
-                        "first_inference": idx == 0,
+                        "first_inference": fresh + failed == 0,
                         "consumed_segments": out.consumed_segments,
                         "audio_duration_reported_ms": int(round(out.audio_duration_s * 1000)),
                     }
@@ -407,6 +443,7 @@ def run_asr(
             engine.unload()
         summary["models"][name] = {
             "load": load,
+            "peak_rss_kb": hwm_kb(),
             "fresh": fresh,
             "failed": failed,
             "from_cache": cached,
@@ -432,10 +469,16 @@ def _row(
 
 
 def compute_scores(store: Store, run_id: str) -> list[dict[str, Any]]:
+    state = store.query_one("SELECT status FROM speech_runs WHERE run_id=?", (run_id,))
+    if state is None or state["status"] != "complete":
+        raise AssetError("cannot score an unknown or unfinished speech run")
     preds = store.query(
         "SELECT p.*, i.label_status, i.reference_text, i.required_entities FROM asr_predictions p JOIN speech_items i ON i.run_id=p.run_id AND i.item_id=p.item_id AND i.condition=p.condition WHERE p.run_id=? ORDER BY p.model_name, p.condition, p.item_id",
         (run_id,),
     )
+    count = len(store.query("SELECT 1 FROM speech_items WHERE run_id=?", (run_id,)))
+    if not preds or len(preds) != count * len({p["model_name"] for p in preds}):
+        raise AssetError("incomplete model by input prediction matrix")
     groups: dict[str, list[Any]] = {}
     for p in preds:
         for scope in (
@@ -624,12 +667,32 @@ def render_report(
             "this run contains test-double predictions; refusing to render a real report"
         )
     manifest = json.loads(run["manifest_json"])
+    claims = list(NON_CLAIMS)
+    if manifest.get("source") == "recording":
+        claims[0] = "Private recording with manually supplied labels. No speaker generalization claim."
+    elif not any(t["engine"] == "flite" for t in manifest["tts"]):
+        claims[0] = "SYNTHETIC inputs. eSpeak NG configurations are not independent engines."
     scores = store.query(
         "SELECT * FROM speech_scores WHERE run_id=? ORDER BY scope, metric_id", (run_id,)
     )
     data: dict[str, Any] = {
         "run_id": run_id,
-        "non_claims": NON_CLAIMS,
+        "non_claims": claims,
+        "alignments": [
+            {
+                "item": r["item_id"],
+                "condition": r["condition"],
+                "model": r["model_name"],
+                "status": r["status"],
+                "alignment": asdict(wer.score(r["reference_text"], r["hypothesis_text"] or ""))
+                if r["status"] == "ok"
+                else None,
+            }
+            for r in store.query(
+                "SELECT * FROM asr_predictions JOIN speech_items USING(run_id,item_id,condition) "
+                "WHERE run_id=? ORDER BY model_name,item_id,condition", (run_id,)
+            )
+        ],
         "manifest": manifest,
         "engine_kinds": sorted(kinds),
         "scores": [
@@ -645,7 +708,7 @@ def render_report(
         md += ["> **No ASR predictions exist for this run: no model was executed.**", ""]
     md += [
         "## What this does and does not show",
-        *[f"- {c}" for c in NON_CLAIMS],
+        *[f"- {c}" for c in claims],
         "",
         "## TTS component checks (measured)",
         "",
@@ -653,8 +716,10 @@ def render_report(
         "|---|---|---|---|---|---|",
     ]
     for t in manifest["tts"]:
+        rate = t["native_rate"] if "native_samples" in t else 16000
+        samples = t.get("native_samples", t["audio_samples"])
         md.append(
-            f"| {t['item']} | {t['engine']} | {t['native_rate']} | {float(Fraction(t['synth_wall_us'] * 16000, t['audio_samples'] * 1_000_000)):.4f} | {t['deterministic']} | {t['clipped_samples']} |"
+            f"| {t['item']} | {t['engine']} ({t['tag']}) | {t['native_rate']} | {float(Fraction(t['synth_wall_us'] * rate, samples * 1_000_000)):.4f} | {t['deterministic']} | {t['clipped_samples']} |"
         )
     scopes = sorted({r["scope"] for r in scores})
     for sc in scopes:

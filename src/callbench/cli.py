@@ -96,7 +96,7 @@ def _run_v2(args: argparse.Namespace, cases: dict[str, Any]) -> int:
     with run_lock(home):
         store = _store(args)
         try:
-            ids = args.cases.split(",") if args.cases else None
+            ids = args.cases.split(",") if args.cases is not None else None
             summary = execute_run_v2(
                 store, args.run_id, cases, args.agent,
                 allow_fixtures=fixtures_enabled(), case_ids=ids, policy=_wpolicy(args), home=home,
@@ -309,7 +309,7 @@ def cmd_demo_core(args: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cb", description="CallBench P01 (contract mode): offline voice-agent evaluation core."
+        prog="cb", description="CallBench: offline workflow regression and speech evaluation."
     )
     parser.add_argument("--version", action="version", version=f"callbench {callbench.__version__}")
     sub = parser.add_subparsers(dest="command", required=True)

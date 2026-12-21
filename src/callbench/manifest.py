@@ -56,7 +56,11 @@ def _mem_total_kb() -> str:
 def build_manifest(*, agent_id: str, corpus_hash: str) -> RunManifest:
     sha = _git("rev-parse", "HEAD")
     diff = _git("diff", "HEAD") if sha else None
-    fixture = [f"test_defect:{agent_id.split(':', 1)[1]}"] if agent_id.startswith("defect:") else []
+    fixture = (
+        [f"test_defect:{agent_id.split(':', 1)[1]}"]
+        if agent_id.startswith(("defect:", "defect2:"))
+        else []
+    )
     return RunManifest(
         source_digest=source_digest(),
         git_sha_if_present=sha,

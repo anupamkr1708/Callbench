@@ -15,7 +15,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, cast
 
-from callbench.canonical import canonical_json, sha256_hex
+from callbench.canonical import canonical_json, digest_of, sha256_hex
 from callbench.cases2 import CompiledCaseV2
 from callbench.contracts2 import TERMINAL_ACTS, CallerGraph, CallerNode, EventTypeV2, Stimulus
 from callbench.controller.factory2 import make_session, server_class, validate_agent_id_v2
@@ -542,6 +542,8 @@ def begin_run_v2(
 
     validate_agent_id_v2(agent_id, allow_fixtures=allow_fixtures)
     selected = sorted(cases) if case_ids is None else list(case_ids)
+    if not selected or len(set(selected)) != len(selected):
+        raise DatasetError("select a nonempty list of distinct case ids")
     unknown = [c for c in selected if c not in cases]
     if unknown:
         raise DatasetError(f"unknown case ids requested: {unknown}")
@@ -550,6 +552,7 @@ def begin_run_v2(
     chosen = {c: cases[c] for c in selected}
     chash = cohort_hash(chosen)  # type: ignore[arg-type]
     manifest = build_manifest(agent_id=agent_id, corpus_hash=chash)
+    manifest = manifest.model_copy(update={"policy_hash": policy_hash})
     body = canonical_json(manifest.model_dump(mode="json"))
     with store.transaction():
         store.execute(
@@ -566,22 +569,26 @@ def begin_run_v2(
                 "INSERT INTO case_meta(run_id, case_id, schema_version, workflows) VALUES (?,?,2,?)",
                 (run_id, c.case_id, canonical_json(workflows_of(c))),
             )
-    del policy_hash
     return chosen, chash
 
 
 def workflows_of(case: CompiledCaseV2) -> list[str]:
     t = case.tools
-    kinds = {"callback"}
-    if t.quote.fixtures or t.quote.refresh:
+    kinds: set[str] = set()
+    # Authored workflow coverage only. Never pass annotations to the controller.
+    acts = {node.act for node in case.caller.nodes}
+    if acts & {"request", "correct", "choose_fold"}:
+        kinds.add("callback")
+    if t.quote.fixtures or t.quote.refresh or "request_quote" in acts:
         kinds.add("quote")
     if (
         any(s for s in case.stimuli if s.kind == "consent_revoked")
+        or "request_human" in acts
         or t.handoff.mode != "ok"
         or "REQUEST_HUMAN" in {p.kind for p in case.proposals.values()}
     ):
         kinds.add("handoff")
-    return sorted(kinds)
+    return sorted(kinds or {"callback"})
 
 
 TERMINAL = TERMINAL_ACTS
@@ -604,7 +611,8 @@ def execute_run_v2(
     from callbench.replay.runner import persist_scores
     from callbench.scoring.oracle2 import score_attempt_v2
 
-    pol, phash = (policy, "") if policy is not None else load_workflow_policy()
+    pol = policy if policy is not None else load_workflow_policy()[0]
+    phash = digest_of(pol.model_dump(mode="json"))
     chosen, _ = begin_run_v2(
         store, run_id, cases, agent_id, case_ids, allow_fixtures=allow_fixtures, policy_hash=phash
     )

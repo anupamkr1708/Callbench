@@ -43,3 +43,20 @@ p02-verify:
 	python -m mypy
 	python -m pytest tests/p02
 	python -m callbench matrix --dataset datasets/contract2
+
+.PHONY: fetch-models verify-assets smoke-audio
+MODEL_ROOT ?= $(CB_HOME)/models
+
+fetch-models:
+	@test -n "$(CB_HOME)"
+	$(PY) -m callbench speech fetch-models --model-root "$(MODEL_ROOT)" --lock "$(MODEL_ROOT)/models.lock.json"
+
+verify-assets:
+	@test -n "$(CB_HOME)" && test -n "$(RUN_ID)"
+	$(PY) -m callbench speech verify-models --model-root "$(MODEL_ROOT)" --lock "$(MODEL_ROOT)/models.lock.json"
+	$(PY) -m callbench speech verify-assets --run-id "$(RUN_ID)"
+
+smoke-audio:
+	@test -n "$(CB_HOME)" && test -n "$(RUN_ID)"
+	$(PY) -m callbench speech build --run-id "$(RUN_ID)" --spec datasets/speech/smoke.json
+	$(PY) -m callbench speech verify-assets --run-id "$(RUN_ID)"

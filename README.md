@@ -1,4 +1,15 @@
-# CallBench P01.2 | Callback receipt integrity
+# CallBench
+
+Offline regression tests for voice-agent workflows and speech components.
+
+The P02 suite covers callbacks, quote disclosure and handoff in contract mode.
+P03 compares two local Whisper models on frozen audio. Read
+[the P03.1 runbook](docs/P03_1.md) before the historical instructions below.
+No real-call performance claim follows from synthetic speech.
+
+## Earlier documentation
+
+### CallBench P01.2 | Callback receipt integrity
 
 Run `cb digest --run RUN_ID` to get the original logical digest and a separate
 `receipt_v1` SHA-256 over canonical per-case request arguments and committed receipts

@@ -14,7 +14,7 @@ Scoring always uses the latest attempt; earlier attempts remain as audit evidenc
 
 from __future__ import annotations
 
-import fcntl
+import json
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from callbench.artifacts import clean_stale_temp_files, publish_artifact, verify_artifacts
-from callbench.canonical import canonical_json
+from callbench.canonical import canonical_json, digest_of, sha256_hex
 from callbench.cases2 import CompiledCaseV2
 from callbench.errors import RecoveryError
 from callbench.replay.digest import latest_attempts
@@ -38,6 +38,8 @@ TERMINAL = {"complete", "agent_error", "harness_error"}
 @contextmanager
 def run_lock(home: Path) -> Iterator[None]:
     """Exclusive advisory lock. The kernel drops it when the holder dies, even by SIGKILL."""
+    import fcntl
+
     (home / "runs").mkdir(parents=True, exist_ok=True)
     fd = os.open(home / "runs" / ".lock", os.O_CREAT | os.O_RDWR)
     try:
@@ -106,9 +108,14 @@ def resume_run_v2(
 ) -> dict[str, Any]:
     from callbench.replay.runner import persist_scores
 
-    run = store.query_one("SELECT agent_id, status FROM runs WHERE run_id=?", (run_id,))
+    run = store.query_one("SELECT agent_id, status, manifest_json, manifest_sha256 FROM runs WHERE run_id=?", (run_id,))
     if run is None:
         raise RecoveryError(f"run {run_id!r} does not exist")
+    body = str(run["manifest_json"])
+    if sha256_hex(body) != run["manifest_sha256"] or json.loads(body).get(
+        "policy_hash"
+    ) != digest_of(policy.model_dump(mode="json")):
+        raise RecoveryError("run manifest or workflow policy changed; refusing to resume")
     recorded = {
         str(r["case_id"]): r for r in store.query("SELECT * FROM cases WHERE run_id=?", (run_id,))
     }

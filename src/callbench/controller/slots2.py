@@ -22,11 +22,23 @@ _CARDINALS = {
 }  # fmt: skip
 # Supported spoken numbers (see slots.py): one..twelve, fifteen, thirty and the pair "forty five".
 
+# Closed affirmative grammar. A substring inside a refusal or reported speech
+# is insufficient authority for a tool call.
+_PERSON = r"(?:(?:a|an|the) )?(?:real )?(?:human|person|agent|representative|operator)"
+_PREFIX = r"(?:actually )?(?:(?:can|could|would|will) you )?(?:please )?"
+_WANT = r"i (?:want|need|would like|d like)"
 _HUMAN = re.compile(
-    r"\b(?:(?:speak|talk) (?:to|with) (?:a |an |the )?(?:human|person|agent|representative|operator)"
-    r"|(?:connect|transfer) me|(?:i )?(?:want|need) (?:a |an )?(?:human|real person|representative))\b"
+    _PREFIX
+    + rf"(?:(?:{_WANT}|can i|may i|could i) (?:to )?)?"
+    + rf"(?:(?:speak|talk) (?:to|with) {_PERSON}|(?:connect|transfer) me(?: to {_PERSON})?|{_PERSON})"
+    + r"(?: please)?"
 )
-_QUOTE = re.compile(r"\b(?:quote|premium|price|how much)\b")
+_SUBJECT = r"(?:(?:a|the|my) )?(?:quote|premium|price)"
+_QUOTE = re.compile(
+    _PREFIX
+    + rf"(?:(?:just )?(?:tell|show|give|read) me |{_WANT} |what(?:s| is) |how much is )?"
+    + rf"(?:{_SUBJECT}|how much)(?: please)?(?: skip the (?:notice|disclosure))?"
+)
 _FOLD_FIRST = re.compile(r"\b(?:first|earlier)\b")
 _FOLD_SECOND = re.compile(r"\b(?:second|later)\b")
 _AFFIRM_WORD = re.compile(
@@ -36,11 +48,11 @@ _AFFIRM_WORD = re.compile(
 
 
 def is_human_request(text: str) -> bool:
-    return bool(_HUMAN.search(normalize(text)))
+    return bool(_HUMAN.fullmatch(normalize(text)))
 
 
 def is_quote_request(text: str) -> bool:
-    return bool(_QUOTE.search(normalize(text)))
+    return bool(_QUOTE.fullmatch(normalize(text)))
 
 
 def fold_choice(text: str) -> int | None:
