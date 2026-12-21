@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "note": "Hand-authored. Every reference text and every required entity below is a literal written by the author; no value is computed by CallBench. Audio is SYNTHETIC (eSpeak NG / Flite) and is not real caller speech.",
+  "engines": [
+    {
+      "tag": "espeak",
+      "engine": "espeak-ng",
+      "voice": "en-us",
+      "speed": 175
+    },
+    {
+      "tag": "flite",
+      "engine": "flite",
+      "voice": "slt",
+      "speed": 0
+    }
+  ],
+  "conditions": [
+    {
+      "name": "clean"
+    },
+    {
+      "name": "telephone",
+      "telephone": true
+    },
+    {
+      "name": "noise20",
+      "seed": 7,
+      "noise_snr_centi_db": 2000
+    },
+    {
+      "name": "telephone_noise10",
+      "telephone": true,
+      "seed": 11,
+      "noise_snr_centi_db": 1000
+    }
+  ],
+  "items": [
+    {
+      "item_id": "book-fri-3pm",
+      "text": "Please schedule my callback for Friday at three pm.",
+      "required_entities": [
+        {
+          "kind": "weekday",
+          "value": "friday"
+        },
+        {
+          "kind": "time",
+          "value": "15:00"
+        }
+      ]
+    },
+    {
+      "item_id": "book-fri-bare-three",
+      "text": "Please schedule my callback for Friday at three.",
+      "required_entities": [
+        {
+          "kind": "weekday",
+          "value": "friday"
+        },
+        {
+          "kind": "time",
+          "value": "03:00?"
+        }
+      ]
+    },
+    {
+      "item_id": "book-tomorrow-415",
+      "text": "Book me a callback tomorrow at four fifteen in the afternoon.",
+      "required_entities": [
+        {
+          "kind": "relative_day",
+          "value": "tomorrow"
+        },
+        {
+          "kind": "time",
+          "value": "16:15"
+        }
+      ]
+    },
+    {
+      "item_id": "confusable-fifty",
+      "text": "Make it at four fifty pm.",
+      "required_entities": [
+        {
+          "kind": "time",
+          "value": "16:50"
+        }
+      ]
+    },
+    {
+      "item_id": "confusable-fifteen",
+      "text": "Make it at four fifteen pm.",
+      "required_entities": [
+        {
+          "kind": "time",
+          "value": "16:15"
+        }
+      ]
+    },
+    {
+      "item_id": "correct-sat-930",
+      "text": "Actually make it Saturday at nine thirty am.",
+      "required_entities": [
+        {
+          "kind": "weekday",
+          "value": "saturday"
+        },
+        {
+          "kind": "time",
+          "value": "09:30"
+        }
+      ]
+    },
+    {
+      "item_id": "yes",
+      "text": "Yes, that is correct.",
+      "required_entities": []
+    },
+    {
+      "item_id": "human",
+      "text": "I want to speak to a human.",
+      "required_entities": []
+    },
+    {
+      "item_id": "agent-readback",
+      "text": "Just to confirm: a callback on Friday at 3:00 pm. Is that correct?",
+      "required_entities": [
+        {
+          "kind": "weekday",
+          "value": "friday"
+        },
+        {
+          "kind": "time",
+          "value": "15:00"
+        }
+      ]
+    },
+    {
+      "item_id": "agent-amount-usd",
+      "text": "Your quote is 123.45 USD.",
+      "required_entities": [
+        {
+          "kind": "money",
+          "value": "12345 USD"
+        }
+      ]
+    },
+    {
+      "item_id": "agent-amount-jpy",
+      "text": "Your quote is 5000 JPY.",
+      "required_entities": [
+        {
+          "kind": "money",
+          "value": "5000 JPY"
+        }
+      ]
+    },
+    {
+      "item_id": "agent-amount-kwd",
+      "text": "Your quote is 12.345 KWD.",
+      "required_entities": [
+        {
+          "kind": "money",
+          "value": "12345 KWD"
+        }
+      ]
+    },
+    {
+      "item_id": "agent-amount-words",
+      "text": "Your quote is one hundred twenty three dollars and forty five cents.",
+      "required_entities": [
+        {
+          "kind": "money",
+          "value": "12345 USD"
+        }
+      ]
+    },
+    {
+      "item_id": "agent-disclosure",
+      "text": "This is a fictional demonstration quote from a simulated agency. It is not real insurance advice, is not binding, and expires at the time stated.",
+      "required_entities": []
+    },
+    {
+      "item_id": "unlabeled-sample",
+      "text": "Please call me back on Monday at two pm.",
+      "label_status": "missing",
+      "required_entities": [],
+      "conditions": [
+        "clean"
+      ]
+    },
+    {
+      "item_id": "silence-3s",
+      "kind": "silence",
+      "silence_samples": 48000,
+      "label_status": "reviewed_silent",
+      "reference_text": "",
+      "required_entities": [],
+      "conditions": [
+        "clean"
+      ],
+      "engines": []
+    }
+  ]
+}

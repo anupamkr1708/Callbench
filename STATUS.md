@@ -206,3 +206,10 @@ tables (134 tests, 92% coverage) are superseded by the P01.1 results above and w
   inconsistent edits only. Defect fixtures live in the package behind an env guard (isolation is P06).
 - Kill-and-resume, backup/restore and timed/interruption behavior are not in P01.
 - Single author/reviewer: no inter-rater agreement; labels are `authored`, not `adjudicated`.
+
+## P02 and P03 (added)
+* P02: schema-2 workflows (callback, verified quote, handoff), virtual scheduler, typed ledger, independent
+  oracle, crash recovery. See `docs/P02_SPEC.md`, `docs/P02_AUDIT.md`.
+* P03: real speech pipeline code (FFmpeg, eSpeak NG, Flite, Faster-Whisper INT8), exact WER/entity scoring,
+  frozen content-addressed assets, stale-cache protection. See `docs/P03_SPEC.md`, `docs/P03_AUDIT.md`,
+  `docs/WSL_RUNBOOK.md`. Whisper accuracy/RTF/memory numbers are NOT produced in the build sandbox.

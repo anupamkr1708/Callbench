@@ -492,6 +492,19 @@ def test_corruption_fixtures_leave_fresh_databases_protected(pair, tmp_path):
         )
         for k in ("update", "delete")
     }
+    # P03 (migration 0003): immutable audio/model assets, frozen items, predictions, cache and scores.
+    expected |= {
+        f"{t}_no_{k}"
+        for t in (
+            "audio_assets",
+            "model_assets",
+            "speech_items",
+            "asr_predictions",
+            "asr_cache",
+            "speech_scores",
+        )
+        for k in ("update", "delete")
+    }
     assert triggers == expected
 
 

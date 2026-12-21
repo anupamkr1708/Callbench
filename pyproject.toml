@@ -16,6 +16,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+speech = [
+  "numpy>=1.26",
+  "scipy>=1.11",
+  "faster-whisper>=1.0",
+]
 dev = [
   "pytest>=7.4",
   "hypothesis>=6.90",
@@ -56,3 +61,7 @@ python_version = "3.10"
 strict = true
 plugins = ["pydantic.mypy"]
 files = ["src/callbench"]
+
+[[tool.mypy.overrides]]
+module = ["scipy", "scipy.*", "faster_whisper", "faster_whisper.*", "ctranslate2", "ctranslate2.*"]
+ignore_missing_imports = true

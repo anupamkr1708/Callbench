@@ -395,6 +395,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("demo-core", help="deterministic pass + blocked-regression meta-test")
     common(p, policy=True)
     p.set_defaults(func=cmd_demo_core)
+
+    from callbench.speech.cli import register as register_speech
+
+    register_speech(sub, common, _store, _home, _print)
     return parser
 
 

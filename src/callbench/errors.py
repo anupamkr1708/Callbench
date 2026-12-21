@@ -66,3 +66,19 @@ class RecoveryError(CallBenchError):
 
 class BackupError(CallBenchError):
     code = "backup_invalid"
+
+
+class SpeechToolError(CallBenchError):
+    code = "speech_tool_error"
+
+
+class AudioError(CallBenchError):
+    code = "audio_decode_failed"
+
+
+class AssetError(CallBenchError):
+    code = "asset_integrity"
+
+
+class ModelAssetError(CallBenchError):
+    code = "model_asset_invalid"
