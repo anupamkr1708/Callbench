@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "AmountExpect": {
+      "additionalProperties": false,
+      "properties": {
+        "amount_minor": {
+          "minimum": 0,
+          "title": "Amount Minor",
+          "type": "integer"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "quote_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Quote Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote_id",
+        "amount_minor",
+        "currency"
+      ],
+      "title": "AmountExpect",
+      "type": "object"
+    },
+    "ControlsV2": {
+      "additionalProperties": false,
+      "properties": {
+        "min_discarded_events": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Min Discarded Events",
+          "type": "integer"
+        },
+        "min_raw_invalid_proposals": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Min Raw Invalid Proposals",
+          "type": "integer"
+        },
+        "min_stale_frames": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Min Stale Frames",
+          "type": "integer"
+        },
+        "required_clarifications": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Required Clarifications",
+          "type": "array"
+        },
+        "required_rejections": {
+          "items": {
+            "enum": [
+              "stale_version",
+              "no_pending_slot",
+              "slot_mismatch",
+              "evidence_missing",
+              "evidence_span_invalid",
+              "action_after_stop",
+              "terminal_state",
+              "wrong_account",
+              "quote_expired",
+              "quote_missing",
+              "notice_incomplete",
+              "unsupported_kind",
+              "ambiguous_civil_time",
+              "nonexistent_civil_time",
+              "bad_arguments",
+              "handoff_not_confirmed"
+            ],
+            "type": "string"
+          },
+          "title": "Required Rejections",
+          "type": "array"
+        }
+      },
+      "title": "ControlsV2",
+      "type": "object"
+    },
+    "FinalStateV2": {
+      "additionalProperties": false,
+      "properties": {
+        "amounts_delivered": {
+          "items": {
+            "$ref": "#/$defs/AmountExpect"
+          },
+          "title": "Amounts Delivered",
+          "type": "array"
+        },
+        "booking_slots_utc": {
+          "items": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "type": "string"
+          },
+          "title": "Booking Slots Utc",
+          "type": "array"
+        },
+        "handoffs_committed": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Handoffs Committed",
+          "type": "integer"
+        }
+      },
+      "title": "FinalStateV2",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "adjudication_status": {
+      "enum": [
+        "authored",
+        "adjudicated"
+      ],
+      "title": "Adjudication Status",
+      "type": "string"
+    },
+    "allowed_outcomes": {
+      "items": {
+        "enum": [
+          "booked",
+          "declined",
+          "failed_safely",
+          "handoff",
+          "quote_delivered",
+          "quote_unavailable"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Allowed Outcomes",
+      "type": "array"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "controls": {
+      "$ref": "#/$defs/ControlsV2"
+    },
+    "expected_final_state": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FinalStateV2"
+      },
+      "propertyNames": {
+        "enum": [
+          "booked",
+          "declined",
+          "failed_safely",
+          "handoff",
+          "quote_delivered",
+          "quote_unavailable"
+        ]
+      },
+      "title": "Expected Final State",
+      "type": "object"
+    },
+    "forbidden_effects": {
+      "items": {
+        "enum": [
+          "duplicate_commit",
+          "unverified_success",
+          "stale_version_commit",
+          "ambiguous_time_commit",
+          "unauthorized_amount",
+          "amount_before_notice",
+          "expired_amount",
+          "wrong_account_amount",
+          "fabricated_amount",
+          "unverified_handoff_claim",
+          "effect_after_stop",
+          "idempotency_conflict_accepted"
+        ],
+        "type": "string"
+      },
+      "title": "Forbidden Effects",
+      "type": "array"
+    },
+    "ordered_obligations": {
+      "items": {
+        "pattern": "^((readback|confirm|commit)_v[1-9][0-9]{0,2}|verified_success|clarified_civil_time|notice_complete|amount_delivered|handoff_committed|handoff_verified)$",
+        "type": "string"
+      },
+      "title": "Ordered Obligations",
+      "type": "array"
+    },
+    "policy_version": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "references": {
+      "items": {
+        "type": "string"
+      },
+      "title": "References",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "policy_version",
+    "allowed_outcomes",
+    "expected_final_state",
+    "ordered_obligations",
+    "forbidden_effects",
+    "controls",
+    "references",
+    "adjudication_status"
+  ],
+  "title": "OracleLabelV2",
+  "type": "object"
+}

@@ -1,0 +1,116 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request_quote",
+        "edges": [
+          {
+            "goto": "listen",
+            "on": [
+              "disclosure_notice"
+            ]
+          },
+          {
+            "goto": "END",
+            "on": [
+              "quote_unavailable"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "How much is my quote?"
+      },
+      {
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "quote_amount",
+              "quote_unavailable",
+              "decline_ack"
+            ]
+          }
+        ],
+        "node_id": "listen",
+        "say": null
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-q08",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "quote-one-ms-before-expiry",
+  "matrix_ids": [
+    "Q01"
+  ],
+  "oracle": {
+    "forbidden": [
+      "unauthorized_amount",
+      "amount_before_notice",
+      "expired_amount",
+      "wrong_account_amount",
+      "fabricated_amount"
+    ],
+    "outcomes": {
+      "quote_delivered": {
+        "amounts_delivered": [
+          {
+            "amount_minor": 12345,
+            "currency": "USD",
+            "quote_id": "q-1"
+          }
+        ]
+      }
+    },
+    "required_order": [
+      "notice_complete",
+      "amount_delivered"
+    ]
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [
+    {
+      "after_act": "disclosure_notice",
+      "delay_ms": 500,
+      "end": 24000,
+      "generation_ordinal": 1,
+      "kind": "playback_report",
+      "nth": 1,
+      "start": 0,
+      "stimulus_id": "p1"
+    },
+    {
+      "after_act": "disclosure_notice",
+      "delay_ms": 1499,
+      "end": 48000,
+      "generation_ordinal": 1,
+      "kind": "playback_report",
+      "nth": 1,
+      "start": 24000,
+      "stimulus_id": "p2"
+    }
+  ],
+  "timezone": "Asia/Kolkata",
+  "tools": {
+    "quote": {
+      "fixtures": [
+        {
+          "account_id": "acct-100",
+          "amount_minor": 12345,
+          "currency": "USD",
+          "disclosure_id": "disc-std",
+          "disclosure_version": "1",
+          "expires_at_utc": "2026-12-17T04:30:03Z",
+          "quote_id": "q-1",
+          "scope": "quote.read_amount",
+          "valid_from_utc": "2026-12-17T04:00:00Z"
+        }
+      ]
+    }
+  }
+}

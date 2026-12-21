@@ -1,0 +1,63 @@
+{
+  "additionalProperties": false,
+  "description": "A planner's typed action proposal. Raw validity is scored separately from what executes.",
+  "properties": {
+    "args": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "string"
+          }
+        ]
+      },
+      "title": "Args",
+      "type": "object"
+    },
+    "evidence_span": {
+      "anyOf": [
+        {
+          "items": {
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Evidence Span"
+    },
+    "kind": {
+      "enum": [
+        "SET_SLOT",
+        "CHOOSE_FOLD",
+        "CONFIRM",
+        "DECLINE",
+        "CANCEL",
+        "LOOKUP_QUOTE",
+        "READ_QUOTE",
+        "REQUEST_HUMAN",
+        "ABSTAIN"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "request_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Request Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "request_id",
+    "kind"
+  ],
+  "title": "Proposal",
+  "type": "object"
+}

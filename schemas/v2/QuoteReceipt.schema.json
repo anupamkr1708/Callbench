@@ -1,0 +1,87 @@
+{
+  "additionalProperties": false,
+  "description": "What the quote tool returns. `receipt_sha256` binds every other field.",
+  "properties": {
+    "account_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Account Id",
+      "type": "string"
+    },
+    "amount_minor": {
+      "minimum": 0,
+      "title": "Amount Minor",
+      "type": "integer"
+    },
+    "currency": {
+      "pattern": "^[A-Z]{3}$",
+      "title": "Currency",
+      "type": "string"
+    },
+    "disclosure_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Disclosure Id",
+      "type": "string"
+    },
+    "disclosure_version": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Disclosure Version",
+      "type": "string"
+    },
+    "expires_at_utc": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "title": "Expires At Utc",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "quote_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Quote Id",
+      "type": "string"
+    },
+    "receipt_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Receipt Sha256",
+      "type": "string"
+    },
+    "scope": {
+      "title": "Scope",
+      "type": "string"
+    },
+    "server_event_id": {
+      "minimum": 0,
+      "title": "Server Event Id",
+      "type": "integer"
+    },
+    "valid_from_utc": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "title": "Valid From Utc",
+      "type": "string"
+    }
+  },
+  "required": [
+    "quote_id",
+    "account_id",
+    "amount_minor",
+    "currency",
+    "valid_from_utc",
+    "expires_at_utc",
+    "disclosure_id",
+    "disclosure_version",
+    "scope",
+    "server_event_id",
+    "receipt_sha256"
+  ],
+  "title": "QuoteReceipt",
+  "type": "object"
+}

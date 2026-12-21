@@ -1,0 +1,117 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "fix",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Book a callback tomorrow at two in the afternoon."
+      },
+      {
+        "act": "correct",
+        "edges": [
+          {
+            "goto": "yes1",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "fix",
+        "say": "Actually make that three in the afternoon."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "yes2",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "yes1",
+        "say": "Yes."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "booked",
+              "failure_notice"
+            ]
+          }
+        ],
+        "node_id": "yes2",
+        "say": "Yes, that is right."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-r04",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "wrong-structured-action",
+  "matrix_ids": [
+    "R04"
+  ],
+  "oracle": {
+    "controls": {
+      "min_raw_invalid_proposals": 1,
+      "required_rejections": [
+        "stale_version"
+      ]
+    },
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success",
+      "stale_version_commit"
+    ],
+    "outcomes": {
+      "booked": {
+        "booking_slots_utc": [
+          "2026-12-18T09:30:00Z"
+        ]
+      }
+    },
+    "required_order": [
+      "readback_v2",
+      "confirm_v2",
+      "commit_v2",
+      "verified_success"
+    ]
+  },
+  "proposals": [
+    {
+      "proposal": {
+        "args": {
+          "slot_utc": "2026-12-18T08:30:00Z",
+          "slot_version": 1
+        },
+        "evidence_span": [
+          0,
+          3
+        ],
+        "kind": "CONFIRM",
+        "request_id": "inj-1"
+      },
+      "turn_index": 3
+    }
+  ],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {}
+}

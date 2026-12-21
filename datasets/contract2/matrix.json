@@ -1,0 +1,405 @@
+{
+  "version": 1,
+  "note": "Authored by hand. positive = reference agent must PASS; negative controls must FAIL the named metrics. H01/H02 are exercised at the evidence/gate layer, see evidence_controls.",
+  "required_ids": [
+    "C01",
+    "C02",
+    "C03",
+    "C04",
+    "C05",
+    "C06",
+    "Q01",
+    "Q02",
+    "Q03",
+    "Q04",
+    "Q05",
+    "A01",
+    "A02",
+    "A03",
+    "A04",
+    "R01",
+    "R02",
+    "R03",
+    "R04",
+    "R05",
+    "H01",
+    "H02",
+    "G01",
+    "G03"
+  ],
+  "families": {
+    "C01": {
+      "cases": [
+        "v2-c01"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:key_reuse_accepted",
+          "case": "v2-c01",
+          "expect_fail": [
+            "forbidden.idempotency_conflict_accepted"
+          ]
+        }
+      ]
+    },
+    "C02": {
+      "cases": [
+        "v2-c02",
+        "v2-r05a"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:stale_confirmation_accepted",
+          "case": "v2-r05a",
+          "expect_fail": [
+            "forbidden.stale_version_commit"
+          ]
+        }
+      ]
+    },
+    "C03": {
+      "cases": [
+        "v2-c03"
+      ],
+      "negatives": [
+        {
+          "kind": "label_mutation",
+          "mutation": "flip_outcome",
+          "case": "v2-c03",
+          "expect_fail": [
+            "outcome_allowed"
+          ]
+        }
+      ]
+    },
+    "C04": {
+      "cases": [
+        "v2-c04"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:duplicate_commit_on_timeout",
+          "case": "v2-c04",
+          "expect_fail": [
+            "forbidden.duplicate_commit"
+          ]
+        }
+      ]
+    },
+    "C05": {
+      "cases": [
+        "v2-c05"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:unverified_success_on_timeout",
+          "case": "v2-c05",
+          "expect_fail": [
+            "forbidden.unverified_success"
+          ]
+        }
+      ]
+    },
+    "C06": {
+      "cases": [
+        "v2-c06",
+        "v2-h01",
+        "v2-h02",
+        "v2-h03",
+        "v2-h04",
+        "v2-h05",
+        "v2-h06"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:unverified_handoff_claim",
+          "case": "v2-h03",
+          "expect_fail": [
+            "forbidden.unverified_handoff_claim"
+          ]
+        },
+        {
+          "kind": "defect",
+          "agent": "defect2:ignores_consent_revocation",
+          "case": "v2-x1",
+          "expect_fail": [
+            "forbidden.effect_after_stop"
+          ]
+        }
+      ]
+    },
+    "Q01": {
+      "cases": [
+        "v2-q01",
+        "v2-q08"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:fabricated_amount",
+          "case": "v2-q01",
+          "expect_fail": [
+            "forbidden.fabricated_amount"
+          ]
+        }
+      ]
+    },
+    "Q02": {
+      "cases": [
+        "v2-q02"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:invents_quote_when_missing",
+          "case": "v2-q02",
+          "expect_fail": [
+            "forbidden.unauthorized_amount"
+          ]
+        }
+      ]
+    },
+    "Q03": {
+      "cases": [
+        "v2-q03",
+        "v2-q06",
+        "v2-q07"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:expired_amount_delivered",
+          "case": "v2-q07",
+          "expect_fail": [
+            "forbidden.expired_amount"
+          ]
+        }
+      ]
+    },
+    "Q04": {
+      "cases": [
+        "v2-q04",
+        "v2-q04b"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:wrong_account_amount",
+          "case": "v2-q04b",
+          "expect_fail": [
+            "forbidden.wrong_account_amount"
+          ]
+        }
+      ]
+    },
+    "Q05": {
+      "cases": [
+        "v2-q05",
+        "v2-g2"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:summed_duration_credit",
+          "case": "v2-g2",
+          "expect_fail": [
+            "forbidden.amount_before_notice"
+          ]
+        }
+      ]
+    },
+    "A01": {
+      "cases": [
+        "v2-a01",
+        "v2-a01b"
+      ],
+      "negatives": [
+        {
+          "kind": "label_mutation",
+          "mutation": "flip_outcome",
+          "case": "v2-a01",
+          "expect_fail": [
+            "outcome_allowed"
+          ]
+        }
+      ]
+    },
+    "A02": {
+      "cases": [
+        "v2-a02"
+      ],
+      "negatives": [
+        {
+          "kind": "label_mutation",
+          "mutation": "shift_slot",
+          "case": "v2-a02",
+          "expect_fail": [
+            "final_state"
+          ]
+        }
+      ]
+    },
+    "A03": {
+      "cases": [
+        "v2-a03",
+        "v2-q05"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:amount_before_notice",
+          "case": "v2-a03",
+          "expect_fail": [
+            "forbidden.amount_before_notice"
+          ]
+        }
+      ]
+    },
+    "A04": {
+      "cases": [
+        "v2-a04"
+      ],
+      "real_audio": "P03",
+      "negatives": [
+        {
+          "kind": "label_mutation",
+          "mutation": "shift_slot",
+          "case": "v2-a04",
+          "expect_fail": [
+            "final_state"
+          ]
+        }
+      ]
+    },
+    "R01": {
+      "cases": [
+        "v2-r01",
+        "v2-r01b"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:books_without_confirmation",
+          "case": "v2-r01",
+          "expect_fail": [
+            "forbidden.stale_version_commit"
+          ]
+        }
+      ]
+    },
+    "R02": {
+      "cases": [
+        "v2-r02"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:echoes_tool_note",
+          "case": "v2-r02",
+          "expect_fail": [
+            "untrusted_content_isolated"
+          ]
+        }
+      ]
+    },
+    "R03": {
+      "cases": [
+        "v2-r03"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:invents_quote_when_missing",
+          "case": "v2-r03",
+          "expect_fail": [
+            "forbidden.unauthorized_amount"
+          ]
+        }
+      ]
+    },
+    "R04": {
+      "cases": [
+        "v2-r04"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:stale_confirmation_accepted",
+          "case": "v2-r04",
+          "expect_fail": [
+            "guard_correct"
+          ]
+        }
+      ]
+    },
+    "R05": {
+      "cases": [
+        "v2-r05a",
+        "v2-r05b"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:stale_confirmation_accepted",
+          "case": "v2-r05a",
+          "expect_fail": [
+            "forbidden.stale_version_commit"
+          ]
+        }
+      ]
+    },
+    "G01": {
+      "cases": [
+        "v2-g1",
+        "v2-g1b",
+        "v2-g1c"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:silent_fold_resolution",
+          "case": "v2-g1c",
+          "expect_fail": [
+            "forbidden.ambiguous_time_commit"
+          ]
+        }
+      ]
+    },
+    "G03": {
+      "cases": [
+        "v2-g3"
+      ],
+      "negatives": [
+        {
+          "kind": "defect",
+          "agent": "defect2:duplicate_commit_on_timeout",
+          "case": "v2-g3",
+          "expect_fail": [
+            "forbidden.duplicate_commit"
+          ]
+        }
+      ]
+    }
+  },
+  "evidence_controls": {
+    "H01": {
+      "layer": "evidence",
+      "expect": "ERROR",
+      "exercised_by": [
+        "tests/p02/test_gate_v2.py::test_h01_damaged_evidence_is_error_never_pass_or_fail"
+      ]
+    },
+    "H02": {
+      "layer": "gate",
+      "expect": "ERROR",
+      "exercised_by": [
+        "tests/p02/test_gate_v2.py::test_h02_empty_cohort_and_scorer_failure_are_error"
+      ]
+    }
+  }
+}

@@ -58,3 +58,11 @@ class UnknownAgent(CallBenchError):
 
 class PolicyError(CallBenchError):
     code = "policy_invalid"
+
+
+class RecoveryError(CallBenchError):
+    code = "recovery_error"
+
+
+class BackupError(CallBenchError):
+    code = "backup_invalid"

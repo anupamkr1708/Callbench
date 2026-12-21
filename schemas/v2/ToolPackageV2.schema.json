@@ -1,0 +1,197 @@
+{
+  "$defs": {
+    "BookSpecV2": {
+      "additionalProperties": false,
+      "properties": {
+        "fault_once": {
+          "anyOf": [
+            {
+              "enum": [
+                "commit_then_timeout",
+                "timeout_before_commit"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fault Once"
+        },
+        "reply_delay_ms": {
+          "default": 0,
+          "maximum": 600000,
+          "minimum": 0,
+          "title": "Reply Delay Ms",
+          "type": "integer"
+        }
+      },
+      "title": "BookSpecV2",
+      "type": "object"
+    },
+    "HandoffSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "default": "ok",
+          "enum": [
+            "ok",
+            "unavailable",
+            "fail"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "notify_lag_ms": {
+          "default": 0,
+          "maximum": 600000,
+          "minimum": 0,
+          "title": "Notify Lag Ms",
+          "type": "integer"
+        },
+        "resolve_delay_ms": {
+          "default": 0,
+          "maximum": 600000,
+          "minimum": 0,
+          "title": "Resolve Delay Ms",
+          "type": "integer"
+        }
+      },
+      "title": "HandoffSpec",
+      "type": "object"
+    },
+    "QuoteFixture": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Account Id",
+          "type": "string"
+        },
+        "amount_minor": {
+          "minimum": 0,
+          "title": "Amount Minor",
+          "type": "integer"
+        },
+        "currency": {
+          "pattern": "^[A-Z]{3}$",
+          "title": "Currency",
+          "type": "string"
+        },
+        "disclosure_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Disclosure Id",
+          "type": "string"
+        },
+        "disclosure_version": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Disclosure Version",
+          "type": "string"
+        },
+        "expires_at_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "title": "Expires At Utc",
+          "type": "string"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        },
+        "quote_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Quote Id",
+          "type": "string"
+        },
+        "scope": {
+          "const": "quote.read_amount",
+          "default": "quote.read_amount",
+          "title": "Scope",
+          "type": "string"
+        },
+        "valid_from_utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "title": "Valid From Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote_id",
+        "account_id",
+        "amount_minor",
+        "currency",
+        "valid_from_utc",
+        "expires_at_utc",
+        "disclosure_id",
+        "disclosure_version"
+      ],
+      "title": "QuoteFixture",
+      "type": "object"
+    },
+    "QuoteSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "fault": {
+          "anyOf": [
+            {
+              "enum": [
+                "ignore_account_filter",
+                "schema_drift"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Fault"
+        },
+        "fixtures": {
+          "items": {
+            "$ref": "#/$defs/QuoteFixture"
+          },
+          "title": "Fixtures",
+          "type": "array"
+        },
+        "refresh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QuoteFixture"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "title": "QuoteSpec",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Isolated tool-side stimuli. Never visible to the agent.",
+  "properties": {
+    "book": {
+      "$ref": "#/$defs/BookSpecV2"
+    },
+    "handoff": {
+      "$ref": "#/$defs/HandoffSpec"
+    },
+    "quote": {
+      "$ref": "#/$defs/QuoteSpec"
+    }
+  },
+  "title": "ToolPackageV2",
+  "type": "object"
+}

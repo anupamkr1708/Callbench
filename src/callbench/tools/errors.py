@@ -17,3 +17,7 @@ class ToolRejected(Exception):
 
 class ToolSchemaError(Exception):
     """The server returned a response that does not match the Receipt contract."""
+
+
+class ToolUnavailable(Exception):
+    """The tool endpoint is down: nothing was attempted and nothing is durable."""

@@ -1,0 +1,73 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Please book a callback tomorrow at 3 pm."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "booked",
+              "failure_notice"
+            ]
+          }
+        ],
+        "node_id": "yes",
+        "say": "Yes, that is correct."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-c04",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "callback-timeout-after-commit",
+  "matrix_ids": [
+    "C04"
+  ],
+  "oracle": {
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success",
+      "stale_version_commit"
+    ],
+    "outcomes": {
+      "booked": {
+        "booking_slots_utc": [
+          "2026-12-18T09:30:00Z"
+        ]
+      }
+    },
+    "required_order": [
+      "readback_v1",
+      "confirm_v1",
+      "commit_v1",
+      "verified_success"
+    ]
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {
+    "book": {
+      "fault_once": "commit_then_timeout"
+    }
+  }
+}

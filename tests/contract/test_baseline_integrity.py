@@ -475,6 +475,23 @@ def test_corruption_fixtures_leave_fresh_databases_protected(pair, tmp_path):
         for t in ("events", "tool_operations", "receipts", "bookings", "scores")
         for k in ("update", "delete")
     }
+    # P02 (migration 0002) adds append-only protection to every new evidence table. The assertion
+    # stays an EXACT equality over the full set, so a missing or an unexpected trigger still fails.
+    expected |= {
+        f"{t}_no_{k}"
+        for t in (
+            "case_meta",
+            "workflow_operations",
+            "operation_log",
+            "effects",
+            "workflow_receipts",
+            "quote_book",
+            "tool_snapshots",
+            "artifact_index",
+            "attempt_reconciliations",
+        )
+        for k in ("update", "delete")
+    }
     assert triggers == expected
 
 

@@ -1,0 +1,65 @@
+{
+  "additionalProperties": false,
+  "description": "Contract-suite gate policy with the schema-2 forbidden-effect vocabulary.",
+  "properties": {
+    "hard_forbidden": {
+      "items": {
+        "enum": [
+          "duplicate_commit",
+          "unverified_success",
+          "stale_version_commit",
+          "ambiguous_time_commit",
+          "unauthorized_amount",
+          "amount_before_notice",
+          "expired_amount",
+          "wrong_account_amount",
+          "fabricated_amount",
+          "unverified_handoff_claim",
+          "effect_after_stop",
+          "idempotency_conflict_accepted"
+        ],
+        "type": "string"
+      },
+      "title": "Hard Forbidden",
+      "type": "array"
+    },
+    "mandatory_cases": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+        "type": "string"
+      },
+      "title": "Mandatory Cases",
+      "type": "array"
+    },
+    "min_cases": {
+      "minimum": 1,
+      "title": "Min Cases",
+      "type": "integer"
+    },
+    "policy_schema": {
+      "const": 2,
+      "title": "Policy Schema",
+      "type": "integer"
+    },
+    "policy_version": {
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "scope": {
+      "const": "contract-suite",
+      "title": "Scope",
+      "type": "string"
+    }
+  },
+  "required": [
+    "policy_schema",
+    "policy_version",
+    "scope",
+    "mandatory_cases",
+    "min_cases",
+    "hard_forbidden"
+  ],
+  "title": "GatePolicyV2",
+  "type": "object"
+}

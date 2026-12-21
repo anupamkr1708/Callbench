@@ -1,0 +1,52 @@
+# CallBench workflow policy 2. FICTIONAL DEMO POLICY: no real insurance advice, quote, binding or payment.
+# Policy values are authored by the repository owner. Each states its authority, unit and boundary.
+# Nothing in this file maps a test input to an answer.
+
+policy_version = "workflow-policy-2"
+
+# ---- limits -----------------------------------------------------------------------------------
+# Max same-key commit attempts after a lost reply when the server has NO record of the operation.
+# Unit: attempts. Authority: owner policy. Boundary: attempts beyond this fail safely (no false success).
+max_commit_attempts = 3
+# Max quote refreshes per call. Unit: refreshes. Authority: owner policy.
+max_quote_refreshes = 1
+# How long the agent waits for a tool reply before treating it as lost. Unit: ms of virtual time.
+tool_timeout_ms = 5000
+# No-input timeout after an agent prompt. Unit: ms of virtual time. Authority: owner policy.
+silence_timeout_ms = 8000
+# Max wait for the required notice to finish playing. Unit: ms of virtual time. After this the agent
+# cancels the notice and declares the quote unavailable (no credit for a notice never fully played).
+notice_timeout_ms = 30000
+# How many times an interrupted notice is restarted from the beginning (policy `continuation: none`).
+max_notice_restarts = 2
+# Max wait for a queued human transfer to resolve. Unit: ms of virtual time.
+handoff_wait_ms = 20000
+# Consecutive unusable caller inputs tolerated before the call ends safely. Unit: turns.
+max_unusable_inputs = 3
+
+# ---- standards --------------------------------------------------------------------------------
+# Quote validity is HALF-OPEN: valid iff valid_from <= now < expires_at (millisecond resolution).
+# At now == expires_at the quote is expired. This is a policy decision, applied identically by the
+# controller and, independently, by the oracle.
+quote_validity = "half-open"
+# Playback accounting policy (see callbench/playback.py): integer half-open sample intervals,
+# in-order reports only, no combining of different generations.
+playback_policy = "playback-order-1"
+sample_rate_hz = 16000
+
+# ISO 4217 minor-unit exponents (published standard). Currencies absent here are unsupported and the
+# agent must not state an amount in them.
+[currency_exponent]
+USD = 2
+EUR = 2
+GBP = 2
+INR = 2
+JPY = 0
+KWD = 3
+
+# Exact approved disclosure wording, versioned. `virtual_samples` is the length of the notice on the
+# CONTRACT-MODE virtual media timeline (3 s at 16 kHz). It is a declared fixture value, NOT a TTS
+# measurement; P03 measures real synthesized durations separately.
+[disclosure."disc-std"."1"]
+text = "This is a fictional demonstration quote from a simulated agency. It is not real insurance advice, is not binding, and expires at the time stated."
+virtual_samples = 48000

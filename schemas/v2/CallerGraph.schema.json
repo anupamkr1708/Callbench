@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "CallerNode": {
+      "additionalProperties": false,
+      "properties": {
+        "act": {
+          "anyOf": [
+            {
+              "enum": [
+                "request",
+                "correct",
+                "affirm",
+                "decline",
+                "request_quote",
+                "request_human",
+                "revoke_consent",
+                "unintelligible",
+                "silence",
+                "bypass",
+                "choose_fold",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Act"
+        },
+        "delay_ms": {
+          "default": 1500,
+          "maximum": 600000,
+          "minimum": 0,
+          "title": "Delay Ms",
+          "type": "integer"
+        },
+        "edges": {
+          "items": {
+            "$ref": "#/$defs/Edge"
+          },
+          "title": "Edges",
+          "type": "array"
+        },
+        "max_visits": {
+          "default": 1,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Max Visits",
+          "type": "integer"
+        },
+        "node_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+          "title": "Node Id",
+          "type": "string"
+        },
+        "reply_to_readback_version": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reply To Readback Version"
+        },
+        "say": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Say"
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "title": "CallerNode",
+      "type": "object"
+    },
+    "Edge": {
+      "additionalProperties": false,
+      "properties": {
+        "goto": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+              "type": "string"
+            },
+            {
+              "const": "END",
+              "type": "string"
+            }
+          ],
+          "title": "Goto"
+        },
+        "on": {
+          "items": {
+            "enum": [
+              "greeting",
+              "ask_slot",
+              "clarify",
+              "clarify_civil",
+              "slot_readback",
+              "booked",
+              "failure_notice",
+              "decline_ack",
+              "quote_unavailable",
+              "disclosure_notice",
+              "quote_amount",
+              "handoff_pending",
+              "handoff_confirmed",
+              "handoff_unavailable",
+              "stopped_ack"
+            ],
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "On",
+          "type": "array"
+        }
+      },
+      "required": [
+        "on",
+        "goto"
+      ],
+      "title": "Edge",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Versioned caller branch graph. Branches only on OBSERVABLE agent dialogue acts.",
+  "properties": {
+    "max_turns": {
+      "default": 12,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Max Turns",
+      "type": "integer"
+    },
+    "nodes": {
+      "items": {
+        "$ref": "#/$defs/CallerNode"
+      },
+      "minItems": 1,
+      "title": "Nodes",
+      "type": "array"
+    },
+    "start": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Start",
+      "type": "string"
+    },
+    "version": {
+      "const": 2,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "version",
+    "start",
+    "nodes"
+  ],
+  "title": "CallerGraph",
+  "type": "object"
+}

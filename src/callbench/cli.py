@@ -15,6 +15,7 @@ from typing import Any
 
 import callbench
 from callbench.cases import CompiledCase, load_dataset
+from callbench.cases2 import dataset_schema, load_dataset_v2
 from callbench.controller.factory import fixtures_enabled
 from callbench.errors import CallBenchError
 from callbench.gates.gate import evaluate, load_policy
@@ -25,6 +26,19 @@ from callbench.storage import Store
 
 DEFAULT_DATASET = "datasets/contract"
 DEFAULT_POLICY = "policies/p01.toml"
+DEFAULT_POLICY_V2 = "policies/p02.toml"
+
+
+def _load(dataset: str | Path) -> tuple[int, dict[str, Any]]:
+    """Load a dataset of either schema. Returns (schema_version, cases)."""
+    version = dataset_schema(dataset)
+    return (2, dict(load_dataset_v2(dataset))) if version == 2 else (1, dict(load_dataset(dataset)))
+
+
+def _wpolicy(args: argparse.Namespace) -> Any:
+    from callbench.workflow_policy import load_workflow_policy
+
+    return load_workflow_policy(getattr(args, "workflow_policy", None))[0]
 
 
 def _home(args: argparse.Namespace) -> Path:
@@ -40,13 +54,22 @@ def _print(obj: Any) -> None:
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    cases = load_dataset(args.dataset)
-    _print({"status": "ok", "dataset": str(args.dataset), "cases": sorted(cases)})
+    version, cases = _load(args.dataset)
+    _print(
+        {
+            "status": "ok",
+            "dataset": str(args.dataset),
+            "schema_version": version,
+            "cases": sorted(cases),
+        }
+    )
     return 0
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    cases = load_dataset(args.dataset)
+    version, cases = _load(args.dataset)
+    if version == 2:
+        return _run_v2(args, cases)
     store = _store(args)
     try:
         ids = args.cases.split(",") if args.cases else None
@@ -65,12 +88,93 @@ def cmd_run(args: argparse.Namespace) -> int:
         store.close()
 
 
-def cmd_gate(args: argparse.Namespace) -> int:
-    cases = load_dataset(args.dataset)
-    policy = load_policy(args.policy)
+def _run_v2(args: argparse.Namespace, cases: dict[str, Any]) -> int:
+    from callbench.recovery import run_lock
+    from callbench.replay.runner2 import execute_run_v2
+
+    home = _home(args)
+    with run_lock(home):
+        store = _store(args)
+        try:
+            ids = args.cases.split(",") if args.cases else None
+            summary = execute_run_v2(
+                store, args.run_id, cases, args.agent,
+                allow_fixtures=fixtures_enabled(), case_ids=ids, policy=_wpolicy(args), home=home,
+            )  # fmt: skip
+            summary["db"] = str(store.path)
+            _print(summary)
+            return 2 if summary["harness_error"] or summary["status"] != "complete" else 0
+        finally:
+            store.close()
+
+
+def cmd_resume(args: argparse.Namespace) -> int:
+    from callbench.recovery import resume_run_v2, run_lock
+
+    version, cases = _load(args.dataset)
+    if version != 2:
+        raise CallBenchError("resume supports schema-2 datasets only")
+    home = _home(args)
+    with run_lock(home):
+        store = _store(args)
+        try:
+            out = resume_run_v2(
+                store, args.run_id, cases, allow_fixtures=fixtures_enabled(), policy=_wpolicy(args), home=home
+            )  # fmt: skip
+            _print(out)
+            return 0 if out["status"] == "complete" else 2
+        finally:
+            store.close()
+
+
+def cmd_backup(args: argparse.Namespace) -> int:
+    from callbench.backup import create_backup
+    from callbench.recovery import run_lock
+
+    with run_lock(_home(args)):
+        _print(create_backup(_home(args), Path(args.dest)))
+    return 0
+
+
+def cmd_restore(args: argparse.Namespace) -> int:
+    from callbench.backup import restore_backup
+
+    _print(restore_backup(Path(args.src), _home(args)))
+    return 0
+
+
+def cmd_verify_artifacts(args: argparse.Namespace) -> int:
+    from callbench.artifacts import verify_artifacts
+
     store = _store(args)
     try:
-        result = evaluate(store, args.run, cases, policy, baseline_run_id=args.baseline)
+        out = verify_artifacts(store, _home(args), args.run)
+        _print(out)
+        return 0 if out["ok"] else 2
+    finally:
+        store.close()
+
+
+def cmd_matrix(args: argparse.Namespace) -> int:
+    from callbench.matrix import coverage_report
+
+    version, cases = _load(args.dataset)
+    if version != 2:
+        raise CallBenchError("the coverage matrix applies to schema-2 datasets")
+    report = coverage_report(Path(args.dataset) / "matrix.json", cases)
+    _print(report)
+    return 0 if report["complete"] else 2
+
+
+def cmd_gate(args: argparse.Namespace) -> int:
+    version, cases = _load(args.dataset)
+    policy = load_policy(args.policy or (DEFAULT_POLICY_V2 if version == 2 else DEFAULT_POLICY))
+    store = _store(args)
+    try:
+        result = evaluate(
+            store, args.run, cases, policy, baseline_run_id=args.baseline,
+            workflow_policy=_wpolicy(args) if version == 2 else None,
+        )  # fmt: skip
         _print(result.to_dict())
         return result.exit_code
     finally:
@@ -78,11 +182,28 @@ def cmd_gate(args: argparse.Namespace) -> int:
 
 
 def cmd_replay(args: argparse.Namespace) -> int:
-    cases = load_dataset(args.dataset)
+    version, cases = _load(args.dataset)
     if args.case not in cases:
         raise CallBenchError(f"case {args.case!r} is not in the dataset")
     store = _store(args)
     try:
+        if version == 2:
+            from callbench.replay.replayer2 import replay_case_v2
+
+            out = replay_case_v2(
+                store, args.run, cases[args.case], _wpolicy(args),
+                reexecute=args.reexecute, allow_fixtures=fixtures_enabled(),
+            )  # fmt: skip
+            if args.json:
+                _print(out)
+            else:
+                print("\n".join(out["timeline"]))
+                for sc in out["scores"]:
+                    print(f"  [{sc['status']:<5}] {sc['metric']}: {sc['reason']}")
+            if args.reexecute:
+                print(f"re-execution digest matches stored digest: {out['reexecution_matches']}")
+                return 0 if out["reexecution_matches"] else 2
+            return 0
         out = replay_case(
             store,
             args.run,
@@ -108,6 +229,20 @@ def cmd_replay(args: argparse.Namespace) -> int:
 def cmd_digest(args: argparse.Namespace) -> int:
     store = _store(args)
     try:
+        from callbench.gates.gate import persisted_schema
+
+        first = store.query_one("SELECT case_id FROM cases WHERE run_id=? LIMIT 1", (args.run,))
+        if first is not None and persisted_schema(store, args.run, str(first["case_id"])) == 2:
+            from callbench.replay.digest2 import logical_run_digest_v2, receipt_run_digest_v2
+
+            _print(
+                {
+                    "run_id": args.run,
+                    "receipt_v2": receipt_run_digest_v2(store, args.run),
+                    "logical_digest": logical_run_digest_v2(store, args.run),
+                }
+            )
+            return 0
         _print(
             {
                 "run_id": args.run,
@@ -169,7 +304,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 def cmd_demo_core(args: argparse.Namespace) -> int:
     from callbench.demo import run_demo_core
 
-    return run_demo_core(_home(args), Path(args.dataset), Path(args.policy))
+    return run_demo_core(_home(args), Path(args.dataset), Path(args.policy or DEFAULT_POLICY))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -188,7 +323,12 @@ def build_parser() -> argparse.ArgumentParser:
                 "--dataset", default=DEFAULT_DATASET, help="directory of case JSON files"
             )
         if policy:
-            p.add_argument("--policy", default=DEFAULT_POLICY, help="gate policy TOML")
+            p.add_argument(
+                "--policy", default=None, help="gate policy TOML (default: by dataset schema)"
+            )
+        p.add_argument(
+            "--workflow-policy", help="workflow policy TOML (schema 2; default: packaged)"
+        )
 
     p = sub.add_parser("validate", help="compile and validate every case and oracle label")
     common(p)
@@ -218,6 +358,30 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--reexecute", action="store_true")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_replay)
+
+    p = sub.add_parser("resume", help="resume an interrupted schema-2 run (idempotent)")
+    common(p)
+    p.add_argument("--run-id", required=True)
+    p.set_defaults(func=cmd_resume)
+
+    p = sub.add_parser("backup", help="verified SQLite + artifact backup")
+    common(p, dataset=False)
+    p.add_argument("--dest", required=True)
+    p.set_defaults(func=cmd_backup)
+
+    p = sub.add_parser("restore", help="restore a verified backup into an empty CB_HOME")
+    common(p, dataset=False)
+    p.add_argument("--src", required=True)
+    p.set_defaults(func=cmd_restore)
+
+    p = sub.add_parser("verify-artifacts", help="verify the artifact index of a run")
+    common(p, dataset=False)
+    p.add_argument("--run", required=True)
+    p.set_defaults(func=cmd_verify_artifacts)
+
+    p = sub.add_parser("matrix", help="check scenario-family coverage and controls (schema 2)")
+    common(p)
+    p.set_defaults(func=cmd_matrix)
 
     p = sub.add_parser("digest", help="print the logical-output digest of a run")
     common(p, dataset=False)

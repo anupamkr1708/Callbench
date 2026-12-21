@@ -36,3 +36,10 @@ schemas:
 
 demo-core:
 	$(PY) -m callbench demo-core
+
+p02-verify:
+	python -m ruff check src tests scripts
+	python -m ruff format --check src tests scripts
+	python -m mypy
+	python -m pytest tests/p02
+	python -m callbench matrix --dataset datasets/contract2

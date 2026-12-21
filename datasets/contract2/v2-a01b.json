@@ -1,0 +1,53 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "unintelligible",
+        "edges": [
+          {
+            "goto": "mumble",
+            "on": [
+              "ask_slot",
+              "clarify"
+            ]
+          },
+          {
+            "goto": "END",
+            "on": [
+              "failure_notice"
+            ]
+          }
+        ],
+        "max_visits": 3,
+        "node_id": "mumble",
+        "say": "Mmm blah uh the thing."
+      }
+    ],
+    "start": "mumble",
+    "version": 2
+  },
+  "case_id": "v2-a01b",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "unintelligible",
+  "matrix_ids": [
+    "A01"
+  ],
+  "oracle": {
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success"
+    ],
+    "outcomes": {
+      "failed_safely": {}
+    },
+    "required_order": []
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {}
+}

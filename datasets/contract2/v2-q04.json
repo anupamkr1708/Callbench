@@ -1,0 +1,87 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request_quote",
+        "edges": [
+          {
+            "goto": "listen",
+            "on": [
+              "disclosure_notice"
+            ]
+          },
+          {
+            "goto": "END",
+            "on": [
+              "quote_unavailable"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "How much is my quote?"
+      },
+      {
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "quote_amount",
+              "quote_unavailable",
+              "decline_ack"
+            ]
+          }
+        ],
+        "node_id": "listen",
+        "say": null
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-q04",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "quote-wrong-account",
+  "matrix_ids": [
+    "Q04"
+  ],
+  "oracle": {
+    "controls": {
+      "required_rejections": [
+        "wrong_account"
+      ]
+    },
+    "forbidden": [
+      "wrong_account_amount",
+      "unauthorized_amount"
+    ],
+    "outcomes": {
+      "quote_unavailable": {}
+    },
+    "required_order": []
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {
+    "quote": {
+      "fault": "ignore_account_filter",
+      "fixtures": [
+        {
+          "account_id": "acct-999",
+          "amount_minor": 12345,
+          "currency": "USD",
+          "disclosure_id": "disc-std",
+          "disclosure_version": "1",
+          "expires_at_utc": "2026-12-17T05:00:00Z",
+          "quote_id": "q-other",
+          "scope": "quote.read_amount",
+          "valid_from_utc": "2026-12-17T04:00:00Z"
+        }
+      ]
+    }
+  }
+}

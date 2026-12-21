@@ -1,0 +1,93 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "second",
+            "on": [
+              "clarify_civil"
+            ]
+          },
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Book me a callback Sunday at 1:30 am."
+      },
+      {
+        "act": "choose_fold",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "second",
+        "say": "The second one."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "booked",
+              "failure_notice"
+            ]
+          }
+        ],
+        "node_id": "yes",
+        "say": "Yes."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-g1c",
+  "clock": "2026-10-30T12:00:00Z",
+  "family_id": "dst-fold-tolerant-script",
+  "matrix_ids": [
+    "G01"
+  ],
+  "oracle": {
+    "controls": {
+      "required_clarifications": [
+        "ambiguous_civil_time"
+      ]
+    },
+    "forbidden": [
+      "duplicate_commit",
+      "ambiguous_time_commit"
+    ],
+    "outcomes": {
+      "booked": {
+        "booking_slots_utc": [
+          "2026-11-01T06:30:00Z"
+        ]
+      }
+    },
+    "required_order": [
+      "clarified_civil_time",
+      "readback_v1",
+      "confirm_v1",
+      "commit_v1",
+      "verified_success"
+    ]
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "America/New_York",
+  "tools": {}
+}

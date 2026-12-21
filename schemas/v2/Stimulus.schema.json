@@ -1,0 +1,132 @@
+{
+  "additionalProperties": false,
+  "description": "A scripted external input. Timed absolutely (`at_ms`) or relative to an observable agent act.",
+  "properties": {
+    "after_act": {
+      "anyOf": [
+        {
+          "enum": [
+            "greeting",
+            "ask_slot",
+            "clarify",
+            "clarify_civil",
+            "slot_readback",
+            "booked",
+            "failure_notice",
+            "decline_ack",
+            "quote_unavailable",
+            "disclosure_notice",
+            "quote_amount",
+            "handoff_pending",
+            "handoff_confirmed",
+            "handoff_unavailable",
+            "stopped_ack"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "After Act"
+    },
+    "at_ms": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "At Ms"
+    },
+    "delay_ms": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Delay Ms",
+      "type": "integer"
+    },
+    "end": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "End"
+    },
+    "generation_ordinal": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Generation Ordinal"
+    },
+    "kind": {
+      "enum": [
+        "playback_report",
+        "playback_cancel_ack",
+        "barge_in",
+        "consent_revoked",
+        "late_confirm"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "nth": {
+      "default": 1,
+      "minimum": 1,
+      "title": "Nth",
+      "type": "integer"
+    },
+    "reply_to_readback_version": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reply To Readback Version"
+    },
+    "start": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Start"
+    },
+    "stimulus_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Stimulus Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "stimulus_id",
+    "kind"
+  ],
+  "title": "Stimulus",
+  "type": "object"
+}

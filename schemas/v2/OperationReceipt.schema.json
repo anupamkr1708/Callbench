@@ -1,0 +1,64 @@
+{
+  "additionalProperties": false,
+  "description": "Receipt of a durable operation. `op_type` is the explicit discriminator.",
+  "properties": {
+    "idempotency_key": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "op_type": {
+      "enum": [
+        "callback.book",
+        "quote.refresh",
+        "handoff.transfer"
+      ],
+      "title": "Op Type",
+      "type": "string"
+    },
+    "operation_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Operation Id",
+      "type": "string"
+    },
+    "result": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Result",
+      "type": "object"
+    },
+    "server_event_id": {
+      "minimum": 0,
+      "title": "Server Event Id",
+      "type": "integer"
+    },
+    "state": {
+      "enum": [
+        "queued",
+        "committed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "state_version": {
+      "minimum": 0,
+      "title": "State Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "op_type",
+    "operation_id",
+    "idempotency_key",
+    "state",
+    "state_version",
+    "result",
+    "server_event_id"
+  ],
+  "title": "OperationReceipt",
+  "type": "object"
+}

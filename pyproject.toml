@@ -35,7 +35,7 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-callbench = ["migrations/*.sql"]
+callbench = ["migrations/*.sql", "policy_data/*.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

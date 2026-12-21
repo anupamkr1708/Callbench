@@ -86,10 +86,13 @@ def test_extra_receipt_on_decline(store, cases, policy):
 def test_commit_event_required(store, cases, policy):
     run(store, cases, "r")
     _unprotect(store, "events")
-    assert store.execute(
-        "UPDATE events SET event_type='tool_timeout' WHERE case_id='cb-002' "
-        "AND event_type='server_commit'"
-    ).rowcount == 1
+    assert (
+        store.execute(
+            "UPDATE events SET event_type='tool_timeout' WHERE case_id='cb-002' "
+            "AND event_type='server_commit'"
+        ).rowcount
+        == 1
+    )
     assert evaluate(store, "r", cases, policy).exit_code == 2
 
 
@@ -143,20 +146,26 @@ def test_internally_rehashed_event_must_match_ledger(store, cases, policy, kind)
     payload = json.loads(row["payload_json"])
     target = payload["receipt"] if kind == "tool_response" else payload
     target["idempotency_key"] = "wrong"
-    assert store.execute(
-        "UPDATE events SET payload_json=?,payload_ref=? WHERE case_id='cb-002' AND seq=?",
-        (canonical_json(payload), digest_of(payload), row["seq"]),
-    ).rowcount == 1
+    assert (
+        store.execute(
+            "UPDATE events SET payload_json=?,payload_ref=? WHERE case_id='cb-002' AND seq=?",
+            (canonical_json(payload), digest_of(payload), row["seq"]),
+        ).rowcount
+        == 1
+    )
     assert evaluate(store, "r", cases, policy).exit_code == 2
 
 
 def test_wrong_request_link(store, cases, policy):
     run(store, cases, "r")
     _unprotect(store, "events")
-    assert store.execute(
-        "UPDATE events SET causal_parent_ids='[0]' WHERE case_id='cb-002' "
-        "AND event_type='server_commit'"
-    ).rowcount == 1
+    assert (
+        store.execute(
+            "UPDATE events SET causal_parent_ids='[0]' WHERE case_id='cb-002' "
+            "AND event_type='server_commit'"
+        ).rowcount
+        == 1
+    )
     assert evaluate(store, "r", cases, policy).exit_code == 2
 
 

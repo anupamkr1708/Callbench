@@ -38,16 +38,27 @@ def _count(store, table):
     return store.query_one(f"SELECT COUNT(*) AS n FROM {table}")["n"]
 
 
+def _shipped_migrations() -> int:
+    """Every migration file shipped in the package must be recorded exactly once (P01: 1, P02: 2)."""
+    from importlib import resources
+
+    return sum(
+        1 for f in resources.files("callbench.migrations").iterdir() if f.name.endswith(".sql")
+    )
+
+
 def test_wal_foreign_keys_and_migration_recorded(store):
     assert store.query_one("PRAGMA journal_mode")[0] == "wal"
     assert store.query_one("PRAGMA foreign_keys")[0] == 1
-    assert store.query_one("SELECT COUNT(*) AS n FROM schema_migrations")["n"] == 1
+    assert (
+        store.query_one("SELECT COUNT(*) AS n FROM schema_migrations")["n"] == _shipped_migrations()
+    )
 
 
 def test_migrations_are_idempotent_on_reopen(tmp_path):
     Store(tmp_path / "a.db").close()
     s = Store(tmp_path / "a.db")
-    assert s.query_one("SELECT COUNT(*) AS n FROM schema_migrations")["n"] == 1
+    assert s.query_one("SELECT COUNT(*) AS n FROM schema_migrations")["n"] == _shipped_migrations()
     s.close()
 
 

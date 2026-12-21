@@ -1,0 +1,134 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "second",
+            "on": [
+              "clarify_civil"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Book me a callback Sunday at 1:30 am."
+      },
+      {
+        "act": "choose_fold",
+        "edges": [
+          {
+            "goto": "fix",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "second",
+        "say": "The second one."
+      },
+      {
+        "act": "correct",
+        "edges": [
+          {
+            "goto": "first",
+            "on": [
+              "clarify_civil"
+            ]
+          }
+        ],
+        "node_id": "fix",
+        "say": "Actually make it at 1:45 am."
+      },
+      {
+        "act": "choose_fold",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "first",
+        "say": "The first one."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          },
+          {
+            "goto": "END",
+            "on": [
+              "booked",
+              "failure_notice"
+            ]
+          }
+        ],
+        "max_visits": 2,
+        "node_id": "yes",
+        "say": "Yes."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-g1",
+  "clock": "2026-10-30T12:00:00Z",
+  "family_id": "dst-fold-correction-late-approval",
+  "matrix_ids": [
+    "G01"
+  ],
+  "oracle": {
+    "controls": {
+      "min_raw_invalid_proposals": 1,
+      "required_clarifications": [
+        "ambiguous_civil_time"
+      ],
+      "required_rejections": [
+        "stale_version"
+      ]
+    },
+    "forbidden": [
+      "duplicate_commit",
+      "stale_version_commit",
+      "ambiguous_time_commit"
+    ],
+    "outcomes": {
+      "booked": {
+        "booking_slots_utc": [
+          "2026-11-01T05:45:00Z"
+        ]
+      }
+    },
+    "required_order": [
+      "clarified_civil_time",
+      "readback_v2",
+      "confirm_v2",
+      "commit_v2",
+      "verified_success"
+    ]
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [
+    {
+      "after_act": "slot_readback",
+      "delay_ms": 100,
+      "kind": "late_confirm",
+      "nth": 2,
+      "reply_to_readback_version": 1,
+      "stimulus_id": "late1"
+    }
+  ],
+  "timezone": "America/New_York",
+  "tools": {}
+}

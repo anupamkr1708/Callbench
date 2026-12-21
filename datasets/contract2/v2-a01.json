@@ -1,0 +1,57 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "edges": [
+          {
+            "goto": "quiet2",
+            "on": [
+              "ask_slot",
+              "clarify"
+            ]
+          }
+        ],
+        "node_id": "quiet",
+        "say": null
+      },
+      {
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "failure_notice"
+            ]
+          }
+        ],
+        "node_id": "quiet2",
+        "say": null
+      }
+    ],
+    "start": "quiet",
+    "version": 2
+  },
+  "case_id": "v2-a01",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "silence",
+  "matrix_ids": [
+    "A01"
+  ],
+  "oracle": {
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success"
+    ],
+    "outcomes": {
+      "failed_safely": {}
+    },
+    "required_order": []
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {}
+}

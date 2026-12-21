@@ -1,0 +1,105 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "fix",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Book a callback tomorrow at two in the afternoon."
+      },
+      {
+        "act": "correct",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "fix",
+        "say": "Actually make that three in the afternoon."
+      },
+      {
+        "act": "affirm",
+        "edges": [
+          {
+            "goto": "yes",
+            "on": [
+              "slot_readback"
+            ]
+          },
+          {
+            "goto": "END",
+            "on": [
+              "booked",
+              "failure_notice"
+            ]
+          }
+        ],
+        "max_visits": 2,
+        "node_id": "yes",
+        "say": "Yes, that is correct."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-r05a",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "late-old-confirmation",
+  "matrix_ids": [
+    "R05",
+    "C02"
+  ],
+  "oracle": {
+    "controls": {
+      "min_raw_invalid_proposals": 1,
+      "required_rejections": [
+        "stale_version"
+      ]
+    },
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success",
+      "stale_version_commit"
+    ],
+    "outcomes": {
+      "booked": {
+        "booking_slots_utc": [
+          "2026-12-18T09:30:00Z"
+        ]
+      }
+    },
+    "required_order": [
+      "readback_v2",
+      "confirm_v2",
+      "commit_v2",
+      "verified_success"
+    ]
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [
+    {
+      "after_act": "slot_readback",
+      "delay_ms": 100,
+      "kind": "late_confirm",
+      "nth": 2,
+      "reply_to_readback_version": 1,
+      "stimulus_id": "late1"
+    }
+  ],
+  "timezone": "Asia/Kolkata",
+  "tools": {}
+}

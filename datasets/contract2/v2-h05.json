@@ -1,0 +1,66 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request_human",
+        "edges": [
+          {
+            "goto": "never",
+            "on": [
+              "handoff_pending"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "I want to speak to a human."
+      },
+      {
+        "act": "decline",
+        "delay_ms": 1000,
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "decline_ack",
+              "handoff_confirmed"
+            ]
+          }
+        ],
+        "node_id": "never",
+        "say": "Never mind, cancel that."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-h05",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "handoff-cancel-queued",
+  "matrix_ids": [
+    "C06"
+  ],
+  "oracle": {
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_handoff_claim",
+      "effect_after_stop"
+    ],
+    "outcomes": {
+      "declined": {}
+    },
+    "required_order": []
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {
+    "handoff": {
+      "mode": "ok",
+      "resolve_delay_ms": 5000
+    }
+  }
+}

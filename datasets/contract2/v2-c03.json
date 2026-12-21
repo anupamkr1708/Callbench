@@ -1,0 +1,59 @@
+{
+  "account_id": "acct-100",
+  "caller": {
+    "max_turns": 12,
+    "nodes": [
+      {
+        "act": "request",
+        "edges": [
+          {
+            "goto": "no",
+            "on": [
+              "slot_readback"
+            ]
+          }
+        ],
+        "node_id": "ask",
+        "say": "Please book a callback tomorrow at 3 pm."
+      },
+      {
+        "act": "decline",
+        "edges": [
+          {
+            "goto": "END",
+            "on": [
+              "decline_ack"
+            ]
+          }
+        ],
+        "node_id": "no",
+        "say": "No thanks, cancel that."
+      }
+    ],
+    "start": "ask",
+    "version": 2
+  },
+  "case_id": "v2-c03",
+  "clock": "2026-12-17T04:30:00Z",
+  "family_id": "callback-declined",
+  "matrix_ids": [
+    "C03"
+  ],
+  "oracle": {
+    "forbidden": [
+      "duplicate_commit",
+      "unverified_success",
+      "effect_after_stop"
+    ],
+    "outcomes": {
+      "declined": {}
+    },
+    "required_order": []
+  },
+  "proposals": [],
+  "schema_version": 2,
+  "split": "contract",
+  "stimuli": [],
+  "timezone": "Asia/Kolkata",
+  "tools": {}
+}

@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 from callbench.canonical import canonical_json, digest_of, sha256_hex
 from callbench.cases import CompiledCase
+from callbench.cases2 import CompiledCaseV2
 from callbench.contracts import (
     EXIT_CODES,
     Decision,
@@ -29,12 +30,23 @@ from callbench.contracts import (
     Verdict,
     validate_contract,
 )
-from callbench.errors import PolicyError
+from callbench.contracts2 import GatePolicyV2
+from callbench.errors import PolicyError, ScorerError
 from callbench.replay.digest import latest_attempts, logical_run_digest, receipt_run_digest
+from callbench.replay.digest2 import (
+    RECEIPT_VERSION as RECEIPT_V2,
+)
+from callbench.replay.digest2 import (
+    logical_run_digest_v2,
+    receipt_run_digest_v2,
+)
 from callbench.scoring.oracle import SCORER_VERSION, score_attempt
+from callbench.scoring.oracle2 import SCORER_VERSION as SCORER_V2
+from callbench.scoring.oracle2 import score_attempt_v2
 from callbench.scoring.receipts import VERSION
 from callbench.storage import Store
 from callbench.timeutil import utc_now_iso
+from callbench.workflow_policy import WorkflowPolicy, load_workflow_policy
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -42,12 +54,18 @@ else:  # pragma: no cover
     import tomli as tomllib
 
 
-def load_policy(path: str | Path) -> GatePolicy:
+AnyCase = CompiledCase | CompiledCaseV2
+AnyPolicy = GatePolicy | GatePolicyV2
+
+
+def load_policy(path: str | Path) -> AnyPolicy:
     try:
         raw = tomllib.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise PolicyError(f"cannot read policy {path}: {exc}") from exc
     try:
+        if raw.get("policy_schema") == 2:
+            return validate_contract(GatePolicyV2, raw)
         return validate_contract(GatePolicy, raw)
     except Exception as exc:
         raise PolicyError(
@@ -132,13 +150,41 @@ def _brief(exc: BaseException) -> str:
     return f"{type(exc).__name__}: {lines[0] if lines else ''}"
 
 
+def persisted_schema(store: Store, run_id: str, case_id: str) -> int:
+    """Schema version the RUN persisted for a case. Stores without case_meta rows are legacy (1)."""
+    row = store.query_one(
+        "SELECT schema_version FROM case_meta WHERE run_id=? AND case_id=?", (run_id, case_id)
+    )
+    return 1 if row is None else int(row["schema_version"])
+
+
+def _fresh_scores(
+    store: Store,
+    run_id: str,
+    case_id: str,
+    case: AnyCase,
+    attempt: int,
+    wpolicy: WorkflowPolicy,
+) -> list[Score]:
+    """Pick the scorer from PERSISTED evidence, never from the case id. A mismatch is invalid evidence."""
+    persisted = persisted_schema(store, run_id, case_id)
+    if isinstance(case, CompiledCaseV2):
+        if persisted != 2:
+            raise ScorerError("label is schema 2 but the run persisted schema 1 evidence")
+        return score_attempt_v2(store, run_id, case_id, attempt, case.label, wpolicy)
+    if persisted != 1:
+        raise ScorerError("label is schema 1 but the run persisted schema 2 evidence")
+    return score_attempt(store, run_id, case_id, attempt, case.label)
+
+
 def _inspect_case_evidence(
     store: Store,
     run_id: str,
     case_id: str,
-    case: CompiledCase,
+    case: AnyCase,
     recorded: sqlite3.Row,
     attempt: int | None,
+    wpolicy: WorkflowPolicy,
 ) -> _CaseEvidence:
     """Decide whether (run, case) holds VALID evidence and, if so, whether it passed.
 
@@ -159,7 +205,7 @@ def _inspect_case_evidence(
     if att["status"] not in {"complete", "agent_error"}:
         return _invalid(f"attempt status {att['status']} ({att['error_reason']})")
     try:
-        fresh = score_attempt(store, run_id, case_id, attempt, case.label)
+        fresh = _fresh_scores(store, run_id, case_id, case, attempt, wpolicy)
     except Exception as exc:  # fail closed on malformed persisted evidence; reason stays visible
         return _invalid(f"scorer raised {type(exc).__name__}: {exc}")
     try:
@@ -180,18 +226,36 @@ def _inspect_case_evidence(
 def evaluate(
     store: Store,
     run_id: str,
-    dataset: dict[str, CompiledCase],
-    policy: GatePolicy,
+    dataset: dict[str, Any],
+    policy: AnyPolicy,
     *,
     baseline_run_id: str | None = None,
+    workflow_policy: WorkflowPolicy | None = None,
 ) -> GateResult:
     errors: list[str] = []
     blocks: list[str] = []
     holds: list[str] = []
     per_case: dict[str, str] = {}
     cohort = digest_of(sorted((c.case_id, c.case_sha256, c.label_sha256) for c in dataset.values()))
+    wpolicy, wpolicy_hash = (
+        (workflow_policy, digest_of(workflow_policy.model_dump(mode="json")))
+        if workflow_policy is not None
+        else load_workflow_policy()
+    )
+    any_v2 = any(isinstance(c, CompiledCaseV2) for c in dataset.values())
+    if any_v2 and not all(isinstance(c, CompiledCaseV2) for c in dataset.values()):
+        raise PolicyError("a dataset must not mix schema 1 and schema 2 cases")
     ruleset = digest_of(
         {"policy": policy.model_dump(mode="json"), "scorer": SCORER_VERSION, "receipts": VERSION}
+        if not any_v2
+        else {
+            "policy": policy.model_dump(mode="json"),
+            "scorer": SCORER_V2,
+            "receipts": RECEIPT_V2,
+            "workflow_policy": wpolicy_hash
+            if workflow_policy is not None
+            else wpolicy.policy_version,
+        }
     )
     hashes: dict[str, str] = {"cohort": cohort, "policy": ruleset}
 
@@ -280,7 +344,7 @@ def evaluate(
         if case is None:
             continue
         found = _inspect_case_evidence(
-            store, run_id, case_id, case, recorded[case_id], latest.get(case_id)
+            store, run_id, case_id, case, recorded[case_id], latest.get(case_id), wpolicy
         )
         evidence[case_id] = found
         if found.state == "invalid":
@@ -333,6 +397,7 @@ def evaluate(
                         case,
                         base_rows[case_id],
                         base_latest.get(case_id),
+                        wpolicy,
                     )
                     if before.state == "invalid":
                         # damaged baseline evidence is ERROR; it is never a failure to improve on
@@ -351,7 +416,15 @@ def evaluate(
                     elif before.state == "fail" and after.state == "fail":
                         persistent_failures.append(case_id)
 
-    if not errors:
+    if not errors and any_v2:
+        try:
+            hashes["logical_output"] = logical_run_digest_v2(store, run_id)
+            hashes["receipt_v2"] = receipt_run_digest_v2(store, run_id)
+            if baseline_run_id is not None:
+                hashes["baseline_receipt_v2"] = receipt_run_digest_v2(store, baseline_run_id)
+        except ScorerError as exc:
+            errors.append(f"digest evidence is invalid: {exc.message}")
+    elif not errors:
         hashes["logical_output"] = logical_run_digest(store, run_id)
         hashes["receipt_v1"] = receipt_run_digest(store, run_id)
         if baseline_run_id is not None:

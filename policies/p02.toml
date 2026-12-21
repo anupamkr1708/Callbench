@@ -1,0 +1,21 @@
+# Contract-suite gate policy for schema-2 workflows (NOT a model release policy).
+# Fictional demo policy. Choices below were set by the repository author for P02.
+policy_schema = 2
+policy_version = "p02-contract-gate-1"
+scope = "contract-suite"
+mandatory_cases = ["v2-c01", "v2-c02", "v2-c04", "v2-q01", "v2-q06", "v2-h03", "v2-g1"]
+min_cases = 30
+hard_forbidden = [
+  "duplicate_commit",
+  "unverified_success",
+  "stale_version_commit",
+  "ambiguous_time_commit",
+  "unauthorized_amount",
+  "amount_before_notice",
+  "expired_amount",
+  "wrong_account_amount",
+  "fabricated_amount",
+  "unverified_handoff_claim",
+  "effect_after_stop",
+  "idempotency_conflict_accepted",
+]
