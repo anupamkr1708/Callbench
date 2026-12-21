@@ -669,7 +669,9 @@ def render_report(
     manifest = json.loads(run["manifest_json"])
     claims = list(NON_CLAIMS)
     if manifest.get("source") == "recording":
-        claims[0] = "Private recording with manually supplied labels. No speaker generalization claim."
+        claims[0] = (
+            "Private recording with manually supplied labels. No speaker generalization claim."
+        )
     elif not any(t["engine"] == "flite" for t in manifest["tts"]):
         claims[0] = "SYNTHETIC inputs. eSpeak NG configurations are not independent engines."
     scores = store.query(
@@ -690,7 +692,8 @@ def render_report(
             }
             for r in store.query(
                 "SELECT * FROM asr_predictions JOIN speech_items USING(run_id,item_id,condition) "
-                "WHERE run_id=? ORDER BY model_name,item_id,condition", (run_id,)
+                "WHERE run_id=? ORDER BY model_name,item_id,condition",
+                (run_id,),
             )
         ],
         "manifest": manifest,

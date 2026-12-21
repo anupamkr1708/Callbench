@@ -108,7 +108,10 @@ def resume_run_v2(
 ) -> dict[str, Any]:
     from callbench.replay.runner import persist_scores
 
-    run = store.query_one("SELECT agent_id, status, manifest_json, manifest_sha256 FROM runs WHERE run_id=?", (run_id,))
+    run = store.query_one(
+        "SELECT agent_id, status, manifest_json, manifest_sha256 FROM runs WHERE run_id=?",
+        (run_id,),
+    )
     if run is None:
         raise RecoveryError(f"run {run_id!r} does not exist")
     body = str(run["manifest_json"])

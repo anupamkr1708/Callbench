@@ -41,19 +41,29 @@ def fetch_model(name: str, root: Path, revision: str | None) -> dict[str, Any]:
         card = getattr(info, "card_data", None)
         licence = str(getattr(card, "license", None) or "unknown").lower()
         if licence != "mit" or not re.fullmatch("[a-f0-9]{40}", sha):
-            raise ModelAssetError(f"{repo}: expected MIT metadata and immutable revision, got {licence}, {sha}")
+            raise ModelAssetError(
+                f"{repo}: expected MIT metadata and immutable revision, got {licence}, {sha}"
+            )
         required = {"model.bin", "tokenizer.json", "config.json"}
         files: dict[str, Any] = {
-            f.rfilename: f.size for f in (info.siblings or [])
-            if f.rfilename in required | {"preprocessor_config.json"} or f.rfilename.startswith("vocabulary.")
+            f.rfilename: f.size
+            for f in (info.siblings or [])
+            if f.rfilename in required | {"preprocessor_config.json"}
+            or f.rfilename.startswith("vocabulary.")
         }
         if not required <= files.keys() or not any(k.startswith("vocabulary.") for k in files):
             raise ModelAssetError(f"{repo}: incomplete model inventory")
         if any(not isinstance(size, int) or size <= 0 for size in files.values()):
             raise ModelAssetError("missing model file sizes")
         if dest.exists() and any(dest.iterdir()):
-            raise ModelAssetError("model directory occupied; verify existing lock or use a fresh root")
-        print(f"{repo}@{sha} {licence} {sum(int(n) for n in files.values() if n is not None)} bytes -> {dest}", file=sys.stderr, flush=True)
+            raise ModelAssetError(
+                "model directory occupied; verify existing lock or use a fresh root"
+            )
+        print(
+            f"{repo}@{sha} {licence} {sum(int(n) for n in files.values() if n is not None)} bytes -> {dest}",
+            file=sys.stderr,
+            flush=True,
+        )
         snapshot_download(
             repo_id=repo,
             revision=sha,
@@ -272,9 +282,7 @@ def register(
 
         root, lock_path = Path(a.model_root), Path(a.lock)
         lock: dict[str, Any] = (
-            load_lock(lock_path)
-            if lock_path.is_file()
-            else {"version": 1, "models": {}}
+            load_lock(lock_path) if lock_path.is_file() else {"version": 1, "models": {}}
         )
         lock_path.parent.mkdir(parents=True, exist_ok=True)
         for name in a.names.split(","):

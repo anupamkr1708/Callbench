@@ -45,13 +45,21 @@ def import_recording(
     with store.transaction():
         aid = register_audio(store, home, pcm, {"kind": "recording", "manual_reference": True})
         item = {
-            "item_id": "recording", "condition": "clean", "asset_id": aid,
-            "name": "recording.clean", "label_status": "labeled", "reference": ref,
+            "item_id": "recording",
+            "condition": "clean",
+            "asset_id": aid,
+            "name": "recording.clean",
+            "label_status": "labeled",
+            "reference": ref,
             "entities": pairs,
         }
         manifest = {
-            "created_utc": now, "source": "recording", "tts": [], "items": 1,
-            "assets": 1, "inputs_sha256": digest_of([item]),
+            "created_utc": now,
+            "source": "recording",
+            "tts": [],
+            "items": 1,
+            "assets": 1,
+            "inputs_sha256": digest_of([item]),
         }
         store.execute(
             "INSERT INTO speech_runs(run_id,created_utc,manifest_json,manifest_sha,status) "
@@ -61,7 +69,16 @@ def import_recording(
         store.execute(
             "INSERT INTO speech_items(run_id,item_id,condition,asset_id,logical_name,"
             "label_status,reference_text,required_entities) VALUES (?,?,?,?,?,?,?,?)",
-            (run_id, item["item_id"], item["condition"], aid, item["name"], "labeled", ref, canonical_json(pairs)),
+            (
+                run_id,
+                item["item_id"],
+                item["condition"],
+                aid,
+                item["name"],
+                "labeled",
+                ref,
+                canonical_json(pairs),
+            ),
         )
     return {"run_id": run_id, "asset": aid, "audio": stats(pcm)}
 
@@ -85,13 +102,21 @@ def verify_inputs(store: Store, home: Path, run_id: str) -> dict[str, Any]:
             if pcm.rate != 16000 or not pcm.n:
                 raise AssetError("invalid speech waveform")
             seen.add(aid)
-        inputs.append({
-            "item_id": row["item_id"], "condition": row["condition"], "asset_id": aid,
-            "name": row["logical_name"], "label_status": row["label_status"],
-            "reference": row["reference_text"], "entities": json.loads(row["required_entities"]),
-        })
+        inputs.append(
+            {
+                "item_id": row["item_id"],
+                "condition": row["condition"],
+                "asset_id": aid,
+                "name": row["logical_name"],
+                "label_status": row["label_status"],
+                "reference": row["reference_text"],
+                "entities": json.loads(row["required_entities"]),
+            }
+        )
     if (
-        not inputs or len(inputs) != manifest["items"] or len(seen) != manifest["assets"]
+        not inputs
+        or len(inputs) != manifest["items"]
+        or len(seen) != manifest["assets"]
         or digest_of(inputs) != manifest.get("inputs_sha256")
     ):
         raise AssetError("missing or mismatched frozen inputs; rebuild with a new run id")
