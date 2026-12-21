@@ -5,6 +5,7 @@ import json
 import pytest
 
 from callbench.canonical import canonical_json, digest_of
+from callbench.speech.entity_audit import compare
 from callbench.speech.review import review
 from callbench.storage import Store
 
@@ -115,3 +116,36 @@ def test_rejects_corrupt_manifest(evidence):
     store.close()
     with pytest.raises(ValueError, match="manifest"):
         review(evidence, "fixture", ["fixture"])
+
+
+def test_score_comparison_reconciles_and_refuses_drift(evidence):
+    data = review(evidence, "fixture", ["fixture"])
+    result = compare(data)
+    assert result["totals"]["fixture"] == {"original": 0, "candidate": 0, "required": 1}
+    assert result["changes"] == []
+    data["overall"]["fixture"]["expected"] += 1
+    with pytest.raises(ValueError, match="reconcile"):
+        compare(data)
+
+
+def test_candidate_diff_keeps_missing_and_failed_denominators():
+    row = {
+        "model": "m",
+        "item": "new",
+        "condition": "test",
+        "asset": "x",
+        "required_entities": [["time", "19:38"]],
+        "status": "ok",
+        "reference": "seven thirty eight pm",
+        "hypothesis": "7.38 p.m.",
+    }
+    data = {
+        "inputs_sha256": "hash",
+        "run": "fixture",
+        "overall": {"m": {"correct": 0, "expected": 2}},
+        "details": [row, dict(row, item="other", status="failed", hypothesis=None)],
+    }
+    report = compare(data)
+    assert report["totals"]["m"] == {"original": 0, "candidate": 1, "required": 2}
+    assert [change["delta"] for change in report["changes"]] == [1]
+    assert row["hypothesis"] == "7.38 p.m."

@@ -122,6 +122,7 @@ def review(db: Path, run: str, models: list[str]) -> dict[str, Any]:
                     "status": p["status"],
                     "reference": ref,
                     "hypothesis": hyp,
+                    "required_entities": required,
                     "missing": missing,
                     "extra_in_required_kinds": [asdict(e) for e in extra],
                     "false_speech": generated,
