@@ -19,6 +19,17 @@ from callbench.agent import assets
 from callbench.errors import CallBenchError
 from callbench.workflow_policy import load_workflow_policy
 
+
+def replay_failed(cases: dict[str, Any]) -> bool:
+    """Require explicit task success and no failed or invalid evidence."""
+    return not cases or any(
+        case["status"] != "complete"
+        or case["scores"].get("task_success") != "pass"
+        or any(value in {"fail", "error"} for value in case["scores"].values())
+        for case in cases.values()
+    )
+
+
 DEFAULT_CASES = "v2-c01,v2-c02,v2-q01"
 
 
@@ -101,7 +112,7 @@ def register(
 
     def replay(a: argparse.Namespace) -> int:
         """Real model-backed batch replay. Provenance: new in P04."""
-        from callbench.agent.planner import LlamaServerPlanner, llama_server, peak_rss_kb
+        from callbench.agent.planner import SEED, LlamaServerPlanner, llama_server, peak_rss_kb
         from callbench.agent.replay import Stack, run_agent
         from callbench.cases2 import load_dataset_v2
         from callbench.speech.asr import FasterWhisperEngine
@@ -152,6 +163,27 @@ def register(
                     a.locale,
                     a.renderer == "spoken",
                 )
+                hashes = {"planner": model["sha256"], "asr": recognizer.asset.digest}
+                if checker:
+                    hashes["cross_check"] = checker.asset.digest
+                config: dict[str, Any] = {
+                    "seeds": {"planner": SEED},
+                    "model_hashes": hashes,
+                    "planner_model": model,
+                    "workflow_policy_sha256": policy_sha,
+                    "server_sha256": assets.file_sha256(Path(a.llama_server)),
+                    "asr_asset_digest": recognizer.asset.digest,
+                    "cross_check_digest": checker.asset.digest if checker else None,
+                    "caller": stack.caller.config,
+                    "voice": stack.voice.config,
+                    "context": a.context,
+                    "locale": a.locale,
+                    "threads": a.threads,
+                    "asr": a.asr,
+                    "cross_check": a.cross_check,
+                    "beam_size": a.beam_size,
+                    "renderer": a.renderer,
+                }
                 result = run_agent(
                     store,
                     a.run_id,
@@ -161,33 +193,17 @@ def register(
                     stack,
                     out / "audio",
                     real=True,
+                    config=config,
                 )
                 result["llama_server_peak_rss_kb"] = peak_rss_kb(pid)
-            result["config"] = {
-                "planner_model": model,
-                "workflow_policy_sha256": policy_sha,
-                "server_sha256": assets.file_sha256(Path(a.llama_server)),
-                "asr_asset_digest": recognizer.asset.digest,
-                "cross_check_digest": checker.asset.digest if checker else None,
-                "caller": stack.caller.config,
-                "voice": stack.voice.config,
-                "context": a.context,
-                "locale": a.locale,
-                "threads": a.threads,
-                "asr": a.asr,
-                "cross_check": a.cross_check,
-                "beam_size": a.beam_size,
-                "renderer": a.renderer,
-            }
-            (out / "report.json").write_text(json.dumps(result, indent=2), encoding="utf-8")
+            result["config"] = config
+            temp = out / "report.json.tmp"
+            temp.write_text(json.dumps(result, indent=2), encoding="utf-8")
+            os.replace(temp, out / "report.json")
             emit(result)
         finally:
             store.close()
-        failed = any(
-            c["status"] != "complete" or "fail" in c["scores"].values()
-            for c in result["cases"].values()
-        )
-        return 1 if failed else 0
+        return int(replay_failed(result["cases"]))
 
     def compare(a: argparse.Namespace) -> int:
         """Planner repeatability between two stored runs. Provenance: new in P04."""

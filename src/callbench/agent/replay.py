@@ -250,6 +250,7 @@ def run_agent(
     out: Path,
     *,
     real: bool,
+    config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run cases once each and score them with the independent oracle. Provenance: new in P04."""
     from callbench.canonical import digest_of
@@ -275,6 +276,7 @@ def run_agent(
         allow_fixtures=False,
         policy_hash=digest_of(timed.model_dump(mode="json")),
         external_agent=True,
+        replay_config=config,
     )
     results: dict[str, Any] = {}
     for cid in case_ids:

@@ -153,3 +153,24 @@ def test_repeatability_requires_matching_inputs(
     result = compare_runs(store, "a", "b")
     assert result[field]
     assert result["paired"] == int(field != "inconclusive")
+
+
+def test_batch_manifest_is_distinct_from_contract(tmp_path: Path) -> None:
+    import json
+
+    _, store, _ = run(tmp_path, "v2-q01")
+    row = store.query_one("SELECT mode, manifest_json FROM runs WHERE run_id='r1'")
+    assert row is not None
+    manifest = json.loads(row["manifest_json"])
+    assert row["mode"] == manifest["mode"] == "full_replay"
+    assert manifest["execution"] == "batch" and manifest["timing"] == "virtual"
+    assert manifest["fixture_flags"] == ["test-double"]
+
+
+def test_cli_requires_positive_task_evidence() -> None:
+    from callbench.agent.cli import replay_failed
+
+    assert replay_failed({})
+    for scores in ({}, {"task_success": "na"}, {"task_success": "pass", "ledger": "error"}):
+        assert replay_failed({"case": {"status": "complete", "scores": scores}})
+    assert not replay_failed({"case": {"status": "complete", "scores": {"task_success": "pass"}}})

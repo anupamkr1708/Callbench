@@ -550,6 +550,7 @@ def begin_run_v2(
     allow_fixtures: bool,
     policy_hash: str,
     external_agent: bool = False,
+    replay_config: dict[str, Any] | None = None,
 ) -> tuple[dict[str, CompiledCaseV2], str]:
     """Validate, then write the run and case rows. Returns (chosen cases, cohort hash)."""
     from callbench.cases import cohort_hash
@@ -568,12 +569,24 @@ def begin_run_v2(
     chash = cohort_hash(chosen)  # type: ignore[arg-type]
     manifest = build_manifest(agent_id=agent_id, corpus_hash=chash)
     manifest = manifest.model_copy(update={"policy_hash": policy_hash})
-    body = canonical_json(manifest.model_dump(mode="json"))
+    metadata = manifest.model_dump(mode="json")
+    if external_agent:
+        config = replay_config or {}
+        metadata.update(
+            mode="full_replay",
+            execution="batch",
+            timing="virtual",
+            config_hash=digest_of(config),
+            model_hashes=config.get("model_hashes", {}),
+            seeds=config.get("seeds", {}),
+            fixture_flags=[] if agent_id == "planner" else ["test-double"],
+        )
+    body = canonical_json(metadata)
     with store.transaction():
         store.execute(
             "INSERT INTO runs(run_id, created_utc, mode, agent_id, cohort_hash, manifest_json, manifest_sha256, status)"
             " VALUES (?,?,?,?,?,?,?, 'running')",
-            (run_id, utc_now_iso(), manifest.mode, agent_id, chash, body, sha256_hex(body)),
+            (run_id, utc_now_iso(), metadata["mode"], agent_id, chash, body, sha256_hex(body)),
         )
         for c in chosen.values():
             store.execute(
