@@ -1,0 +1,110 @@
+{
+ "version": 1,
+ "note": "Held out from the P03 listening review. Disclosure wording is the only approved notice and is NOT novel.",
+ "items": [
+  {
+   "item_id": "h-slot-1",
+   "category": "correction",
+   "risk": "time",
+   "kind": "slot",
+   "slot_utc": "2027-02-09T08:45:00Z",
+   "timezone": "Europe/London"
+  },
+  {
+   "item_id": "h-slot-2",
+   "category": "correction",
+   "risk": "time",
+   "kind": "slot",
+   "slot_utc": "2027-07-21T23:05:00Z",
+   "timezone": "America/New_York"
+  },
+  {
+   "item_id": "h-slot-3",
+   "category": "numbers",
+   "risk": "time",
+   "kind": "slot",
+   "slot_utc": "2027-04-03T06:30:00Z",
+   "timezone": "Asia/Kolkata"
+  },
+  {
+   "item_id": "h-price-1",
+   "category": "price",
+   "risk": "amount",
+   "kind": "quote",
+   "quote_id": "HZ-208-M",
+   "amount_minor": 70001,
+   "currency": "GBP",
+   "expires_at_utc": "2027-02-11T17:00:00Z",
+   "timezone": "Europe/London"
+  },
+  {
+   "item_id": "h-price-2",
+   "category": "price",
+   "risk": "currency",
+   "kind": "quote",
+   "quote_id": "TR-55-D",
+   "amount_minor": 90500,
+   "currency": "JPY",
+   "expires_at_utc": "2027-03-30T09:00:00Z",
+   "timezone": "Asia/Kolkata"
+  },
+  {
+   "item_id": "h-price-3",
+   "category": "price",
+   "risk": "currency",
+   "kind": "quote",
+   "quote_id": "W-0461",
+   "amount_minor": 4007,
+   "currency": "KWD",
+   "expires_at_utc": "2027-08-14T16:30:00Z",
+   "timezone": "America/New_York"
+  },
+  {
+   "item_id": "h-number-1",
+   "category": "numbers",
+   "risk": "amount",
+   "kind": "quote",
+   "quote_id": "A-9-0-E",
+   "amount_minor": 1500001,
+   "currency": "INR",
+   "expires_at_utc": "2027-01-05T13:15:00Z",
+   "timezone": "Asia/Kolkata"
+  },
+  {
+   "item_id": "h-handoff-1",
+   "category": "handoff",
+   "risk": "handoff",
+   "kind": "text",
+   "text": "One moment while I request a person."
+  },
+  {
+   "item_id": "h-handoff-2",
+   "category": "handoff",
+   "risk": "handoff",
+   "kind": "text",
+   "text": "I could not reach a person, so no transfer happened. Please call back."
+  },
+  {
+   "item_id": "h-confirm-1",
+   "category": "uncertainty",
+   "risk": "confirmation",
+   "kind": "text",
+   "text": "Sorry, I did not catch that. Please tell me a different day or time."
+  },
+  {
+   "item_id": "h-confirm-2",
+   "category": "uncertainty",
+   "risk": "confirmation",
+   "kind": "text",
+   "text": "I could not confirm the booking, so I am not telling you it is booked."
+  },
+  {
+   "item_id": "h-notice-1",
+   "category": "disclosure",
+   "risk": "disclosure",
+   "kind": "disclosure",
+   "disclosure_id": "disc-std",
+   "version": "1"
+  }
+ ]
+}

@@ -466,7 +466,21 @@ class SessionController:
     def _on_user(self, u: UserUtterance) -> list[Out]:
         self.strikes = 0
         outs: list[Out] = [CancelTimerOut("silence")]
-        return outs + self._run(self._propose_user(u), u.text)
+        handled = self._run(self._propose_user(u), u.text)
+        idle = self.commit is None and self.transfer_state is None and not self.active_gen
+        if (
+            idle
+            and self.terminal is None
+            and not any(isinstance(o, (ToolCallOut, AgentActOut)) for o in handled)
+        ):
+            # Silent rejections (e.g. quote_missing) would otherwise leave nothing scheduled.
+            self.unusable += 1
+            handled += (
+                self._reprompt("Sorry, I could not use that.")
+                if self.unusable < self.policy.max_unusable_inputs
+                else self._abstain({"reason": "not_understood"})
+            )
+        return outs + handled
 
     def _execute(self, p: ProposalModel, decision: str, code: str | None) -> list[Out]:
         k, a = p.kind, p.args
@@ -791,7 +805,12 @@ class SessionController:
                     )
                 ]
             )
-            return outs + self._run(props, None)
+            proposed = self._run(props, None)
+            # The notice is complete and no timer is left armed. If the proposal was rejected
+            # without producing a tool call or an act, the call would stall with no terminal act.
+            if not any(isinstance(o, (ToolCallOut, AgentActOut)) for o in proposed):
+                proposed += self._quote_unavailable("readout_rejected")
+            return outs + proposed
         return []
 
     def _on_barge_in(self) -> list[Out]:

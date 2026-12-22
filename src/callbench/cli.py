@@ -399,6 +399,9 @@ def build_parser() -> argparse.ArgumentParser:
     from callbench.speech.cli import register as register_speech
 
     register_speech(sub, common, _store, _home, _print)
+    from callbench.agent.cli import register as register_agent
+
+    register_agent(sub, common, _store, _home, _print)
     return parser
 
 

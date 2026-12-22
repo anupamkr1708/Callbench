@@ -130,3 +130,10 @@ locks/              constraints tested on Python 3.10 and 3.11
 - Defect fixtures ship inside the package behind an env-var guard and are flagged in the run manifest.
   Isolated mutation switches are a P06 deliverable.
 - Five cases are a harness check, not an evaluation set.
+
+## P04: model-backed replay (implemented, not accepted)
+
+`cb agent` runs audio -> ASR -> llama.cpp planner -> guard -> tool -> TTS -> simulated sink, scored by
+the independent oracle. `cb listen` runs a blinded listening protocol. Qwen and Whisper runs are
+pending; the P03.3 benchmark is **not** a P04 end-to-end result. Setup: [docs/P04.md](docs/P04.md).
+Evidence and gaps: [docs/P04_AUDIT.md](docs/P04_AUDIT.md).

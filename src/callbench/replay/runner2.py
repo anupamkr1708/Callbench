@@ -149,13 +149,7 @@ class World:
             spec=self.case.tools,
         )
         self.server, self.client = server, WorkflowClient(server, self.rec)
-        self.agent: SessionController = make_session(
-            self.agent_id,
-            public,
-            self.policy,
-            self.case.proposals,
-            allow_fixtures=self.allow_fixtures,
-        )
+        self.agent: SessionController = self._make_agent(public)
         for s in self.case.stimuli:
             if s.at_ms is not None:
                 self._schedule_stimulus(s, s.at_ms)
@@ -187,6 +181,24 @@ class World:
             },
         )
         return "complete"
+
+    # ------------------------------------------------------------------ seams for model-backed replay
+    def _make_agent(self, public: Any) -> SessionController:
+        """Build the agent under test."""
+        return make_session(
+            self.agent_id,
+            public,
+            self.policy,
+            self.case.proposals,
+            allow_fixtures=self.allow_fixtures,
+        )
+
+    def _heard(self, text: str) -> str:
+        """What the agent receives for a caller turn; contract mode is the authored text."""
+        return text
+
+    def _observe_act(self, act: AgentActOut) -> None:
+        """Hook for rendering an agent act after it is traced."""
 
     def _loop(self) -> None:
         while (d := self.sched.next()) is not None:
@@ -242,7 +254,7 @@ class World:
                     "late": False,
                 },
             )
-            self._feed(UserUtterance(p["text"], p["reply_to"]), seq)
+            self._feed(UserUtterance(self._heard(p["text"]), p["reply_to"]), seq)
         elif what == "stim":
             self._on_stimulus(p)
         elif what == "tool_result":
@@ -314,7 +326,7 @@ class World:
                     "late": True,
                 },
             )
-            self._feed(UserUtterance("Yes.", p["reply_to"]), seq)
+            self._feed(UserUtterance(self._heard("Yes."), p["reply_to"]), seq)
 
     def _feed(self, inp: Any, parent: int | None) -> None:
         outs = self.agent.handle(inp, self.rec.logical_ms)
@@ -356,6 +368,7 @@ class World:
                     {"kind": o.kind, "text": o.text, "data": o.data},
                     parents=[] if parent is None else [parent],
                 )
+                self._observe_act(o)
                 kinds.append(o.kind)
                 self.act_counts[o.kind] = self.act_counts.get(o.kind, 0) + 1
                 if o.kind == "disclosure_notice":
@@ -536,11 +549,14 @@ def begin_run_v2(
     *,
     allow_fixtures: bool,
     policy_hash: str,
+    external_agent: bool = False,
+    replay_config: dict[str, Any] | None = None,
 ) -> tuple[dict[str, CompiledCaseV2], str]:
     """Validate, then write the run and case rows. Returns (chosen cases, cohort hash)."""
     from callbench.cases import cohort_hash
 
-    validate_agent_id_v2(agent_id, allow_fixtures=allow_fixtures)
+    if not external_agent:  # model-backed replay builds its own agent
+        validate_agent_id_v2(agent_id, allow_fixtures=allow_fixtures)
     selected = sorted(cases) if case_ids is None else list(case_ids)
     if not selected or len(set(selected)) != len(selected):
         raise DatasetError("select a nonempty list of distinct case ids")
@@ -553,12 +569,24 @@ def begin_run_v2(
     chash = cohort_hash(chosen)  # type: ignore[arg-type]
     manifest = build_manifest(agent_id=agent_id, corpus_hash=chash)
     manifest = manifest.model_copy(update={"policy_hash": policy_hash})
-    body = canonical_json(manifest.model_dump(mode="json"))
+    metadata = manifest.model_dump(mode="json")
+    if external_agent:
+        config = replay_config or {}
+        metadata.update(
+            mode="full_replay",
+            execution="batch",
+            timing="virtual",
+            config_hash=digest_of(config),
+            model_hashes=config.get("model_hashes", {}),
+            seeds=config.get("seeds", {}),
+            fixture_flags=[] if agent_id == "planner" else ["test-double"],
+        )
+    body = canonical_json(metadata)
     with store.transaction():
         store.execute(
             "INSERT INTO runs(run_id, created_utc, mode, agent_id, cohort_hash, manifest_json, manifest_sha256, status)"
             " VALUES (?,?,?,?,?,?,?, 'running')",
-            (run_id, utc_now_iso(), manifest.mode, agent_id, chash, body, sha256_hex(body)),
+            (run_id, utc_now_iso(), metadata["mode"], agent_id, chash, body, sha256_hex(body)),
         )
         for c in chosen.values():
             store.execute(

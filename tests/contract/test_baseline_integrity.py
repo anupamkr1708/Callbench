@@ -505,6 +505,8 @@ def test_corruption_fixtures_leave_fresh_databases_protected(pair, tmp_path):
         )
         for k in ("update", "delete")
     }
+    # P04 (migration 0004): model, ASR, TTS and sink evidence.
+    expected |= {f"agent_events_no_{k}" for k in ("update", "delete")}
     assert triggers == expected
 
 
