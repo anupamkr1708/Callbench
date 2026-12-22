@@ -219,9 +219,17 @@ def run_session(
             ask(f"Play {path} now, then press Enter")
             return "manual-unverified"
         argv = [part.replace("{path}", str(path)) for part in shlex.split(player)]
+        if not argv:
+            raise ListeningError("empty audio player command")
         if "{path}" not in player:
             argv.append(str(path))
-        subprocess.run(argv, check=True, timeout=120)
+        try:
+            subprocess.run(argv, check=True, timeout=120)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ListeningError(
+                f"Playback failed with {argv[0]!r}. Test a separate WAV first, then use a new "
+                "session ID. On WSLg try --player paplay."
+            ) from exc
         return "player"
 
     with open(out, "x", encoding="utf-8") as fh:
@@ -290,10 +298,22 @@ def summarize(campaign_dir: Path) -> dict[str, Any]:
     """Raw counts per arm and risk category; no inference. Provenance: new in P04."""
     key = json.loads((campaign_dir / "key" / "key.json").read_text(encoding="utf-8"))
     rows: list[dict[str, Any]] = []
+    incomplete: list[str] = []
+    stages = ("first_pass", "assisted", "assessment", "preference")
+    expected = {(tid, stage) for tid in key["trials"] for stage in stages}
     for path in sorted(campaign_dir.glob("responses-*.jsonl")):
-        rows += [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x]
-    if any(r["campaign"] != key["campaign"] for r in rows):
-        raise ListeningError("responses belong to a different campaign")
+        batch = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x]
+        if any(r["campaign"] != key["campaign"] for r in batch):
+            raise ListeningError("responses belong to a different campaign")
+        if any(path.name != f"responses-{r['reviewer']}-{r['session']}.jsonl" for r in batch):
+            raise ListeningError("response filename does not match session")
+        observed = {(r["trial_id"], r["stage"]) for r in batch}
+        if len(observed) != len(batch) or not observed <= expected:
+            raise ListeningError("duplicate or unexpected response")
+        if not batch or observed != expected:
+            incomplete.append(path.name)
+            continue
+        rows.extend(batch)
 
     def empty() -> dict[str, int]:
         return dict.fromkeys(
@@ -329,6 +349,7 @@ def summarize(campaign_dir: Path) -> dict[str, Any]:
     return {
         "campaign": key["campaign"],
         "factor": key["factor"],
+        "excluded_incomplete": incomplete,
         "reviewers": len(reviewers),
         "sessions": len({(r["reviewer"], r["session"]) for r in rows}),
         "status": "no human data" if not rows else "exploratory" if len(reviewers) < 2 else "small",

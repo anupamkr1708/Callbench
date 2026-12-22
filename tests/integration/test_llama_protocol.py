@@ -28,10 +28,5 @@ def test_real_server_round_trip_is_bounded_and_repeatable(tmp_path: Path) -> Non
     assert (first.raw_output, first.outcome) == (second.raw_output, second.outcome)
     assert int(str(first.meta["predicted_tokens"])) <= 64
     assert first.raw_output.startswith('{"action":"')
-    if first.outcome == "ok":
-        assert validate_output(first, ("SET_SLOT",) + request.allowed).error in {
-            None,
-            "unsupported_action",
-            "invalid_output:ValidationError",
-            "invalid_output:empty_slot",
-        }
+    assert first.outcome == "ok"
+    assert validate_output(first, request.allowed).error is None

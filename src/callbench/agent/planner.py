@@ -23,10 +23,10 @@ from typing import Any, Protocol
 
 from callbench.agent.contracts import (
     ACTION_BUDGET_TOKENS,
-    GRAMMAR,
     Outcome,
     PlannerInput,
     PlannerResult,
+    grammar_for,
 )
 from callbench.canonical import canonical_json, sha256_hex
 from callbench.errors import CallBenchError
@@ -112,9 +112,10 @@ class LlamaServerPlanner:
 
     def plan(self, request: PlannerInput) -> PlannerResult:
         """Render, budget-check and decode once. Provenance: new in P04."""
+        grammar = grammar_for(request.allowed)
         meta: dict[str, object] = {
             "template_sha256": sha256_hex(self.template),
-            "grammar_sha256": sha256_hex(GRAMMAR),
+            "grammar_sha256": sha256_hex(grammar),
             "build_info": self.build_info,
             "seed": SEED,
             "temperature": "0",
@@ -148,7 +149,7 @@ class LlamaServerPlanner:
                     "top_k": 1,
                     "seed": SEED,
                     "cache_prompt": False,
-                    "grammar": GRAMMAR,
+                    "grammar": grammar,
                 },
             )
         except (socket.timeout, TimeoutError):

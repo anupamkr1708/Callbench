@@ -67,12 +67,17 @@ _ADAPTER: TypeAdapter[Action] = TypeAdapter(Action)
 
 # No optional whitespace: llama.cpp's JSON-schema conversion allows unbounded whitespace, which can
 # consume the whole action budget before the object closes (observed with b13000).
-GRAMMAR = r"""
+_ACTION_RULES = {
+    "SET_SLOT": "set",
+    "CHOOSE_FOLD": "fold",
+    "READ_QUOTE": "read",
+    "ABSTAIN": "abstain",
+}
+_SPOKEN_ACTIONS = ("CONFIRM", "CANCEL", "DECLINE", "LOOKUP_QUOTE", "REQUEST_HUMAN")
+_RULES = r"""
 root ::= "{\"action\":" body "}"
-body ::= set | fold | said | read | abstain
 set ::= "\"SET_SLOT\"" (",\"day\":\"" date "\"")? (",\"hour\":" hour)? (",\"minute\":" minute)? evidence
 fold ::= "\"CHOOSE_FOLD\",\"index\":" [01] evidence
-said ::= ("\"CONFIRM\"" | "\"CANCEL\"" | "\"DECLINE\"" | "\"LOOKUP_QUOTE\"" | "\"REQUEST_HUMAN\"") evidence
 read ::= "\"READ_QUOTE\",\"quote_id\":\"" [A-Za-z0-9_-]{1,40} "\""
 abstain ::= "\"ABSTAIN\",\"reason\":" ("\"not_understood\"" | "\"ambiguous\"" | "\"no_speech\"")
 evidence ::= ",\"evidence\":\"" [^"\\\x00-\x1F]{1,80} "\""
@@ -80,6 +85,21 @@ date ::= [0-9]{4} "-" [0-9]{2} "-" [0-9]{2}
 hour ::= "1" [0-9] | "2" [0-3] | [0-9]
 minute ::= [1-5] [0-9] | [0-9]
 """
+
+
+def grammar_for(allowed: tuple[str, ...]) -> str:
+    """Constrain generation to the public action set, independent of any scenario label."""
+    selected = set(allowed)
+    if not selected or selected.difference(_ACTION_RULES, _SPOKEN_ACTIONS):
+        raise ValueError("empty or unknown planner action set")
+    branches = [rule for action, rule in _ACTION_RULES.items() if action in selected]
+    spoken = [json.dumps(json.dumps(a)) for a in _SPOKEN_ACTIONS if a in selected]
+    lines = _RULES.strip().splitlines()
+    if spoken:
+        branches.append("said")
+        lines.append("said ::= (" + " | ".join(spoken) + ") evidence")
+    lines.insert(1, "body ::= " + " | ".join(branches))
+    return "\n".join(lines) + "\n"
 
 
 @dataclass(frozen=True)
