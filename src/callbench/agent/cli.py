@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import wave
 from collections.abc import Callable
@@ -66,9 +67,15 @@ def register(
         """Copy a consented, manually transcribed WAV, preserving its bytes. Provenance: P04."""
         if not a.consent:
             raise AgentCliError("--consent is required for a human recording")
+        if not a.turn.isascii() or not a.turn.isdecimal() or not a.turn.strip("0"):
+            raise AgentCliError("turn must be a positive integer")
+        if not a.transcript.strip():
+            raise AgentCliError("a nonempty manual transcript is required")
         source = Path(a.wav)
         with wave.open(str(source), "rb") as w:
             fmt = (w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes())
+            if not fmt[3] or len(w.readframes(fmt[3])) != fmt[3] * fmt[0] * fmt[1]:
+                raise AgentCliError("empty or incomplete recording")
         if fmt[:3] != (1, 2, 16000):
             raise AgentCliError(
                 "expected 16 kHz mono PCM16; convert explicitly and keep the original"
@@ -76,12 +83,12 @@ def register(
         folder = home_fn(a) / "recordings"
         folder.mkdir(parents=True, exist_ok=True)
         sha = assets.file_sha256(source)
-        shutil.copyfile(source, folder / f"{sha}.wav")
         index = folder / "index.json"
         data = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else {}
-        key = f"{a.case}:{a.turn}"
+        key = f"{a.case}:{a.turn.lstrip('0')}"
         if key in data:
             raise AgentCliError(f"{key} already has a recording")
+        shutil.copyfile(source, folder / f"{sha}.wav")
         data[key] = {
             "file": f"{sha}.wav",
             "sha256": sha,
@@ -103,6 +110,12 @@ def register(
         from callbench.speech.voice import EspeakVoice
 
         root = Path(a.model_root)
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", a.run_id):
+            raise AgentCliError("invalid run id")
+        case_ids = [item.strip() for item in a.cases.split(",")]
+        if not all(case_ids) or len(set(case_ids)) != len(case_ids):
+            raise AgentCliError("case ids must be nonempty and unique")
+        policy, policy_sha = load_workflow_policy(a.workflow_policy)
         model = assets.verify_planner_model(root, root / "planner.lock.json")
         lock = load_lock(Path(a.asr_lock))
 
@@ -143,8 +156,8 @@ def register(
                     store,
                     a.run_id,
                     load_dataset_v2(a.dataset),
-                    a.cases.split(","),
-                    load_workflow_policy()[0],
+                    case_ids,
+                    policy,
                     stack,
                     out / "audio",
                     real=True,
@@ -152,6 +165,15 @@ def register(
                 result["llama_server_peak_rss_kb"] = peak_rss_kb(pid)
             result["config"] = {
                 "planner_model": model,
+                "workflow_policy_sha256": policy_sha,
+                "server_sha256": assets.file_sha256(Path(a.llama_server)),
+                "asr_asset_digest": recognizer.asset.digest,
+                "cross_check_digest": checker.asset.digest if checker else None,
+                "caller": stack.caller.config,
+                "voice": stack.voice.config,
+                "context": a.context,
+                "locale": a.locale,
+                "threads": a.threads,
                 "asr": a.asr,
                 "cross_check": a.cross_check,
                 "beam_size": a.beam_size,
@@ -171,6 +193,9 @@ def register(
         """Planner repeatability between two stored runs. Provenance: new in P04."""
         from callbench.agent.replay import compare_runs
 
+        if a.run_a == a.run_b:
+            raise AgentCliError("repeatability requires two distinct runs")
+
         store = store_fn(a)
         try:
             result = compare_runs(store, a.run_a, a.run_b)
@@ -178,8 +203,8 @@ def register(
             store.close()
         emit(result)
         if not result["paired"]:
-            raise AgentCliError("the runs share no planner requests")
-        return 1 if result["different"] or result["unpaired"] else 0
+            raise AgentCliError("no comparable successful planner requests")
+        return int(bool(result["different"] or result["unpaired"] or result["inconclusive"]))
 
     def listen_build(a: argparse.Namespace) -> int:
         """Create a blinded campaign. Provenance: new in P04."""

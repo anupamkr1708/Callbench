@@ -73,7 +73,16 @@ def verify_planner_model(root: Path, lock: Path) -> dict[str, Any]:
         entry = dict(json.loads(lock.read_text(encoding="utf-8")))
         if entry["repo"] != REPO or entry["file"] != FILE:
             raise ModelAssetError("lock names a different model or quantisation")
-        size, sha = int(entry["size"]), str(entry["sha256"])
+        revision = entry["revision"]
+        if not isinstance(revision, str) or not re.fullmatch(r"[0-9a-f]{40}", revision):
+            raise ModelAssetError("invalid planner revision")
+        if entry["license"] != LICENSE or entry["url"] != f"{HUB}/{REPO}/resolve/{revision}/{FILE}":
+            raise ModelAssetError("invalid planner licence or source URL")
+        size, sha = entry["size"], entry["sha256"]
+        if type(size) is not int or size <= 0:
+            raise ModelAssetError("invalid planner size")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise ModelAssetError("invalid planner checksum")
     except FileNotFoundError as exc:
         raise ModelAssetError(f"planner lock not found: {lock} (run cb agent fetch-model)") from exc
     except (ValueError, KeyError, TypeError) as exc:

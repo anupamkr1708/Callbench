@@ -19,7 +19,8 @@ from callbench.agent.contracts import (
     validate_output,
 )
 from callbench.agent.guard import grounding_error
-from callbench.agent.planner import Planner
+from callbench.agent.planner import Planner, messages
+from callbench.canonical import digest_of
 from callbench.contracts2 import Proposal, PublicScenarioV2
 from callbench.controller.session import SessionController
 from callbench.controller.slots2 import parse_fragment_v2
@@ -80,6 +81,7 @@ class PlannerController(SessionController):
             "planner",
             {
                 "request_id": request_id,
+                "input_sha256": digest_of(messages(request)),
                 "outcome": result.outcome,
                 "raw_output": result.raw_output,
                 "validation_error": checked.error,

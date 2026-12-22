@@ -119,3 +119,37 @@ def test_resume_of_a_model_run_is_refused(tmp_path: Path) -> None:
     """Crash resume is not implemented for model runs; it must fail loudly."""
     with pytest.raises(UnknownAgent):
         validate_agent_id_v2("planner", allow_fixtures=False)
+
+
+@pytest.mark.parametrize(
+    ("outcome", "fingerprint", "output", "field"),
+    [
+        ("timeout", "a", "", "inconclusive"),
+        ("ok", "b", "one", "inconclusive"),
+        ("ok", None, "one", "inconclusive"),
+        ("ok", "a", "two", "different"),
+        ("ok", "a", "one", "identical"),
+    ],
+)
+def test_repeatability_requires_matching_inputs(
+    monkeypatch: pytest.MonkeyPatch,
+    outcome: str,
+    fingerprint: str | None,
+    output: str,
+    field: str,
+) -> None:
+    from callbench.agent import replay
+
+    def outputs(store: Any, run_id: str) -> dict[str, list[dict[str, Any]]]:
+        call = {
+            "outcome": outcome,
+            "input_sha256": "a" if run_id == "a" else fingerprint,
+            "raw_output": "one" if run_id == "a" and outcome == "ok" else output,
+        }
+        return {"k": [call]}
+
+    monkeypatch.setattr(replay, "planner_outputs", outputs)
+    store: Any = object()
+    result = compare_runs(store, "a", "b")
+    assert result[field]
+    assert result["paired"] == int(field != "inconclusive")

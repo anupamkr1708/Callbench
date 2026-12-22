@@ -163,6 +163,7 @@ class AgentWorld(World):
             rendered = spoken.Spoken({"act": act.kind}, act.text, act.text, "display-1")
         started = time.monotonic_ns()
         pcm = self.stack.voice.say(rendered.spoken)
+        elapsed = time.monotonic_ns() - started
         self.record(
             "tts",
             {
@@ -171,7 +172,7 @@ class AgentWorld(World):
                 "audio_sha256": self._save(pcm),
                 "samples": pcm.n,
                 "rate": pcm.rate,
-                "synthesis_wall_ns": time.monotonic_ns() - started,
+                "synthesis_wall_ns": elapsed,
             },
         )
         if act.kind == "disclosure_notice":
@@ -257,6 +258,8 @@ def run_agent(
 
     if real:
         stack.require_real()
+    if not case_ids or len(set(case_ids)) != len(case_ids):
+        raise DatasetError("select at least one case and do not repeat case ids")
     missing = [c for c in case_ids if c not in cases]
     if missing:
         raise DatasetError(f"unknown case ids requested: {missing}")
@@ -316,9 +319,9 @@ def run_agent(
     }
 
 
-def planner_outputs(store: Store, run_id: str) -> dict[str, list[str]]:
-    """Raw outputs per ``case/request`` in call order. Provenance: new in P04."""
-    out: dict[str, list[str]] = {}
+def planner_outputs(store: Store, run_id: str) -> dict[str, list[dict[str, Any]]]:
+    """Keep public input fingerprints and outcomes alongside each raw response."""
+    out: dict[str, list[dict[str, Any]]] = {}
     for row in store.query(
         "SELECT case_id, payload_json FROM agent_events WHERE run_id=? AND kind='planner'"
         " ORDER BY case_id, seq",
@@ -326,18 +329,35 @@ def planner_outputs(store: Store, run_id: str) -> dict[str, list[str]]:
     ):
         call = json.loads(row["payload_json"])
         key = f"{row['case_id']}/{call['request_id']}"
-        out.setdefault(key, []).append(f"{call['outcome']}:{call['raw_output']}")
+        out.setdefault(key, []).append(call)
     return out
 
 
 def compare_runs(store: Store, run_a: str, run_b: str) -> dict[str, Any]:
-    """Paired repeatability on identical request ids; unpaired requests are listed. Provenance: P04."""
+    """Only successful calls on matching inputs can demonstrate repeatability."""
     a, b = planner_outputs(store, run_a), planner_outputs(store, run_b)
-    shared = sorted(a.keys() & b.keys())
+    different, inconclusive = [], []
+    identical = 0
+    for key in sorted(a.keys() & b.keys()):
+        left, right = a[key], b[key]
+        if len(left) != len(right) or any(
+            x.get("outcome") != "ok"
+            or y.get("outcome") != "ok"
+            or not x.get("input_sha256")
+            or x["input_sha256"] != y.get("input_sha256")
+            or x.get("meta", {}).get("rendered_sha256") != y.get("meta", {}).get("rendered_sha256")
+            for x, y in zip(left, right, strict=True)
+        ):
+            inconclusive.append(key)
+        elif any(x["raw_output"] != y["raw_output"] for x, y in zip(left, right, strict=True)):
+            different.append(key)
+        else:
+            identical += 1
     return {
-        "paired": len(shared),
-        "identical": sum(a[k] == b[k] for k in shared),
-        "different": [k for k in shared if a[k] != b[k]],
+        "paired": identical + len(different),
+        "identical": identical,
+        "different": different,
+        "inconclusive": inconclusive,
         "unpaired": sorted(a.keys() ^ b.keys()),
     }
 

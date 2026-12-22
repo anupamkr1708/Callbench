@@ -86,3 +86,17 @@ def test_failed_migration_rolls_back(tmp_path: Path, monkeypatch: pytest.MonkeyP
     store = storage.Store(db)
     assert store.query_one("SELECT x FROM user_rows")["x"] == 42
     assert store.query_one("SELECT name FROM sqlite_master WHERE name='agent_events'") is None
+
+
+@pytest.mark.parametrize(
+    ("key", "bad"),
+    [("revision", "main"), ("license", ""), ("url", "unrelated"), ("size", True)],
+)
+def test_inconsistent_lock(tmp_path: Path, key: str, bad: object) -> None:
+    lock = tmp_path / "planner.lock.json"
+    assets.fetch_planner_model(tmp_path, lock, "main", _hub())
+    entry = json.loads(lock.read_text())
+    entry[key] = bad
+    lock.write_text(json.dumps(entry))
+    with pytest.raises(ModelAssetError):
+        assets.verify_planner_model(tmp_path, lock)
