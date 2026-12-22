@@ -1,0 +1,143 @@
+{
+ "note": "Synthetic pilot: one eSpeak NG voice. Pipeline evidence only; never human or sealed evaluation data.",
+ "voice": "en-us",
+ "speed_wpm": 165,
+ "transforms": [
+  "clean",
+  "telephone"
+ ],
+ "items": [
+  {
+   "id": "p01",
+   "family": "arrange-call",
+   "reference": "could someone ring me wednesday at nine am",
+   "slots": [
+    [
+     "weekday",
+     "wednesday"
+    ],
+    [
+     "time",
+     "09:00"
+    ]
+   ]
+  },
+  {
+   "id": "p02",
+   "family": "move-time",
+   "reference": "please shift it to monday at four pm",
+   "slots": [
+    [
+     "weekday",
+     "monday"
+    ],
+    [
+     "time",
+     "16:00"
+    ]
+   ]
+  },
+  {
+   "id": "p03",
+   "family": "bare-hour",
+   "reference": "saturday at seven would suit me",
+   "slots": [
+    [
+     "weekday",
+     "saturday"
+    ],
+    [
+     "time",
+     "07:00?"
+    ]
+   ]
+  },
+  {
+   "id": "p04",
+   "family": "half-past",
+   "reference": "try me tomorrow at 2:30 pm",
+   "slots": [
+    [
+     "relative_day",
+     "tomorrow"
+    ],
+    [
+     "time",
+     "14:30"
+    ]
+   ]
+  },
+  {
+   "id": "p05",
+   "family": "today",
+   "reference": "is there any slot today at eleven am",
+   "slots": [
+    [
+     "relative_day",
+     "today"
+    ],
+    [
+     "time",
+     "11:00"
+    ]
+   ]
+  },
+  {
+   "id": "p06",
+   "family": "premium",
+   "reference": "the letter shows eighty two dollars",
+   "slots": [
+    [
+     "money",
+     "8200 USD"
+    ]
+   ]
+  },
+  {
+   "id": "p07",
+   "family": "instalment",
+   "reference": "i expected to pay forty five euros",
+   "slots": [
+    [
+     "money",
+     "4500 EUR"
+    ]
+   ]
+  },
+  {
+   "id": "p08",
+   "family": "person",
+   "reference": "i would rather speak with a staff member",
+   "slots": []
+  },
+  {
+   "id": "p09",
+   "family": "refuse",
+   "reference": "no thank you please leave it for now",
+   "slots": []
+  },
+  {
+   "id": "p10",
+   "family": "repeat",
+   "reference": "sorry can you say that last part again",
+   "slots": []
+  },
+  {
+   "id": "p11",
+   "family": "price-ask",
+   "reference": "what would the renewal come to",
+   "slots": []
+  },
+  {
+   "id": "p12",
+   "family": "unsure",
+   "reference": "i am not certain which day works yet",
+   "slots": []
+  },
+  {
+   "id": "p13",
+   "family": "silence",
+   "silent": true
+  }
+ ]
+}

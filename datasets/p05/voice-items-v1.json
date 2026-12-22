@@ -1,0 +1,47 @@
+{
+ "note": "P05 previously-unheard voice items. Use once per reviewer.",
+ "items": [
+  {
+   "item_id": "l01",
+   "category": "time",
+   "risk": "time",
+   "kind": "text",
+   "text": "Your call is now set for Saturday at a quarter past nine in the morning."
+  },
+  {
+   "item_id": "l02",
+   "category": "amount",
+   "risk": "amount",
+   "kind": "text",
+   "text": "The renewal comes to sixty seven dollars and ten cents."
+  },
+  {
+   "item_id": "l03",
+   "category": "confirm",
+   "risk": "confirmation",
+   "kind": "text",
+   "text": "Should I keep the earlier time, or take the new one?"
+  },
+  {
+   "item_id": "l04",
+   "category": "handoff",
+   "risk": "handoff",
+   "kind": "text",
+   "text": "I am passing you to a colleague; please stay on the line."
+  },
+  {
+   "item_id": "l05",
+   "category": "currency",
+   "risk": "currency",
+   "kind": "text",
+   "text": "The fee is listed in rupees, not in pounds."
+  },
+  {
+   "item_id": "l06",
+   "category": "stop",
+   "risk": "confirmation",
+   "kind": "text",
+   "text": "Understood. Nothing has been booked."
+  }
+ ]
+}

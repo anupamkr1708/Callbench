@@ -92,3 +92,31 @@ smoke-agent:
 # Protocol test skips unless CB_PROTOCOL_GGUF is set (see docs/P04.md).
 test-integration:
 	CB_LLAMA_SERVER="$(LLAMA_SERVER)" $(PY) -m pytest tests/integration -rs
+
+# ---- P05: paced playback, datasets and paired comparisons. Offline; see docs/P05.md ----
+.PHONY: paced-trace benchmark-pilot report
+SEED ?= 20261222
+PILOT_ID ?=
+EXP_ID ?=
+BASELINE ?= base.en
+CANDIDATE ?= tiny.en
+PLAYER ?=
+
+paced-trace:
+	@test -n "$(CB_HOME)" && test -n "$(EXP_ID)" || (echo "set CB_HOME and EXP_ID" && false)
+	$(PY) -m callbench p05 paced-trace --exp-id "$(EXP_ID)" $(if $(PLAYER),--player "$(PLAYER)")
+
+benchmark-pilot:
+	@test -n "$(CB_HOME)" && test -n "$(PILOT_ID)" || (echo "set CB_HOME and PILOT_ID" && false)
+	$(PY) -m callbench speech verify-models --model-root "$(ASR_ROOT)" --lock "$(ASR_LOCK)"
+	$(PY) -m callbench p05 pilot-build --spec datasets/p05/pilot-v1.json --root "$(CB_HOME)/$(PILOT_ID)"
+	$(PY) -m callbench p05 split --seed $(SEED) --enrollment "$(CB_HOME)/$(PILOT_ID)/enrollment.json" \
+	  --out "$(CB_HOME)/$(PILOT_ID)/split.json"
+	$(PY) -m callbench p05 bench-asr --exp-id "$(PILOT_ID)" --split pilot --seed $(SEED) \
+	  --enrollment "$(CB_HOME)/$(PILOT_ID)/enrollment.json" --manifest "$(CB_HOME)/$(PILOT_ID)/split.json" \
+	  --asr-root "$(ASR_ROOT)" --asr-lock "$(ASR_LOCK)" --baseline $(BASELINE) --candidate $(CANDIDATE)
+
+report:
+	@test -n "$(CB_HOME)" && test -n "$(EXP_ID)" || (echo "set CB_HOME and EXP_ID" && false)
+	$(PY) -m callbench p05 report --exp-id "$(EXP_ID)" \
+	  $(if $(wildcard $(CB_HOME)/$(EXP_ID)/enrollment.json),--enrollment "$(CB_HOME)/$(EXP_ID)/enrollment.json")

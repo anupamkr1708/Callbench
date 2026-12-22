@@ -402,6 +402,9 @@ def build_parser() -> argparse.ArgumentParser:
     from callbench.agent.cli import register as register_agent
 
     register_agent(sub, common, _store, _home, _print)
+    from callbench.p05.cli import register as register_p05
+
+    register_p05(sub, _home, _print)
     return parser
 
 
