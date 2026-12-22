@@ -1,3 +1,11 @@
+# CallBench P04 | model-backed replay (NOT ACCEPTED)
+
+Base 1179d43. Implemented: planner boundary, grounding guard, spoken-1, causal sink, speech replay,
+listening tool. Pending: real Qwen and Whisper runs, listening data, interruption in speech replay,
+model-run crash resume, target memory measurement. See docs/P04_AUDIT.md.
+
+---
+
 # CallBench P01.2 | Callback receipt integrity
 
 Base commit c7ec33b. The previous status report below is historical.
