@@ -137,3 +137,8 @@ locks/              constraints tested on Python 3.10 and 3.11
 the independent oracle. `cb listen` runs a blinded listening protocol. Qwen and Whisper runs are
 pending; the P03.3 benchmark is **not** a P04 end-to-end result. Setup: [docs/P04.md](docs/P04.md).
 Evidence and gaps: [docs/P04_AUDIT.md](docs/P04_AUDIT.md).
+
+## P05: paced playback and paired comparisons (implemented, not accepted)
+
+`cb p05 --help`; `make paced-trace`, `make benchmark-pilot`, `make report`. Design, runbook and limits:
+[docs/P05.md](docs/P05.md), [docs/P05_AUDIT.md](docs/P05_AUDIT.md).
