@@ -60,3 +60,35 @@ smoke-audio:
 	@test -n "$(CB_HOME)" && test -n "$(RUN_ID)"
 	$(PY) -m callbench speech build --run-id "$(RUN_ID)" --spec datasets/speech/smoke.json
 	$(PY) -m callbench speech verify-assets --run-id "$(RUN_ID)"
+
+# ---- P04: model-backed replay. Only build-llama and fetch-planner use the network. ----
+.PHONY: build-llama fetch-planner verify-planner smoke-agent test-integration
+LLAMA_DIR ?= $(HOME)/callbench-work/llama.cpp
+LLAMA_SERVER ?= $(LLAMA_DIR)/build/bin/llama-server
+PLANNER_ROOT ?= $(CB_HOME)/planner
+ASR_ROOT ?= $(HOME)/callbench-evidence/p03-review/models
+ASR_LOCK ?= $(ASR_ROOT)/models.lock.json
+RUN_ID ?= smoke-agent
+VOICE ?= en-us
+SPEED ?= 175
+
+build-llama:
+	bash scripts/build_llama.sh "$(LLAMA_DIR)"
+
+fetch-planner:
+	@test -n "$(CB_HOME)" && test -n "$(REVISION)"
+	$(PY) -m callbench agent fetch-model --model-root "$(PLANNER_ROOT)" --revision "$(REVISION)"
+
+verify-planner:
+	@test -n "$(CB_HOME)"
+	$(PY) -m callbench agent verify-model --model-root "$(PLANNER_ROOT)"
+
+smoke-agent:
+	@test -n "$(CB_HOME)"
+	$(PY) -m callbench agent replay --run-id "$(RUN_ID)" --llama-server "$(LLAMA_SERVER)" \
+	  --model-root "$(PLANNER_ROOT)" --asr-root "$(ASR_ROOT)" --asr-lock "$(ASR_LOCK)" \
+	  --asr base.en --beam-size 1 --voice "$(VOICE)" --speed $(SPEED)
+
+# Protocol test skips unless CB_PROTOCOL_GGUF is set (see docs/P04.md).
+test-integration:
+	CB_LLAMA_SERVER="$(LLAMA_SERVER)" $(PY) -m pytest tests/integration -rs
