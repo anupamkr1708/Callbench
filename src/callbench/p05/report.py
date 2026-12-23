@@ -15,7 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from callbench.canonical import sha256_hex
+from callbench.canonical import digest_of, sha256_hex
 from callbench.cases2 import CompiledCaseV2
 from callbench.p05 import metrics, stats
 from callbench.p05.enrollment import Item
@@ -29,6 +29,9 @@ def _asr(rows: list[dict[str, Any]], config: dict[str, Any], items: list[Item]) 
     for unit, digest in config["labels"].items():
         if unit not in by_id or by_id[unit].label_sha256() != digest:
             raise P05Error(f"labels changed after the run for {unit}; rebuild BOTH arms")
+    enrollment = [item.model_dump(mode="json") for item in sorted(items, key=lambda i: i.item_id)]
+    if digest_of(enrollment) != config.get("enrollment_digest"):
+        raise P05Error("enrollment changed or not frozen; rebuild BOTH arms")
     seen = {r["key"]: r["data"] for r in rows if r["kind"] == "obs"}
     arms: dict[str, list[metrics.AsrObs]] = {}
     for arm in ARMS:
@@ -38,7 +41,7 @@ def _asr(rows: list[dict[str, Any]], config: dict[str, Any], items: list[Item]) 
             arms[arm].append(
                 metrics.AsrObs(
                     unit,
-                    item.family_id,
+                    config["clusters"][unit],
                     data["status"] if data else "missing",
                     item.reference,
                     data["hypothesis"] if data else "",
@@ -85,7 +88,9 @@ def _asr(rows: list[dict[str, Any]], config: dict[str, Any], items: list[Item]) 
         "metrics": {arm: metrics.asr_metrics(arms[arm]) for arm in ARMS},
         "comparisons": {
             "asr_item_pass": stats.paired_summary(outcome, seed),
-            "item_wer_difference_lower_is_better": stats.paired_summary(word_errors, seed),
+            "item_wer_difference_lower_is_better": stats.paired_summary(
+                word_errors, seed, lower_is_better=True
+            ),
         },
         "timing_us": timing,
         "failures": failures,
@@ -97,6 +102,9 @@ def _e2e(
 ) -> dict[str, Any]:
     chosen = {c: cases[c] for c in config["units"]}
     for case_id, case in chosen.items():
+        frozen_cases = config["frozen"].get("cases")
+        if frozen_cases is not None and frozen_cases.get(case_id) != case.case_sha256:
+            raise P05Error(f"case changed after the run: {case_id}")
         if config["frozen"]["labels"].get(case_id) != case.label_sha256:
             raise P05Error(f"labels changed after the run for {case_id}; rebuild BOTH arms")
     arms: dict[str, dict[str, Any]] = {}
@@ -112,7 +120,12 @@ def _e2e(
 
             with closing(sqlite3.connect(f"{db.resolve().as_uri()}?mode=ro", uri=True)) as conn:
                 present = {r[0] for r in conn.execute("SELECT run_id FROM runs")}
-            wanted = [f"{arm}-{c}" for c in chosen if f"{arm}-{c}" in present]
+            wanted = [
+                f"{arm}-{c}"
+                for c in chosen
+                if f"{arm}-{c}" in present
+                and observed.get(f"{arm}/{c}", {}).get("status") == "completed"
+            ]
             rows = metrics.read_run(db, wanted)
         arms[arm] = metrics.e2e_metrics(rows, chosen)
         arms[arm]["metrics"] += [*metrics.component_metrics(rows), metrics.turn_latency([])]
@@ -237,6 +250,10 @@ def write_report(
         if cases is None:
             raise P05Error("an end-to-end report needs the dataset")
         body = _e2e(directory, config, cases)
+    if state["state"] == "complete" and any(
+        comparison["unpaired_ids"] for comparison in body["comparisons"].values()
+    ):
+        state["state"] = "invalid"
     complete: dict[str, Any] = next((r["data"] for r in rows if r["kind"] == "complete"), {})
     report = {
         "evidence": {"fixture": "TEST DOUBLES, not model evidence", "batch": "batch execution"}[

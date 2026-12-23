@@ -273,22 +273,24 @@ def read_run(db: Path, run_ids: Sequence[str]) -> list[dict[str, Any]]:
             ).fetchall():
                 key = (run_id, case_id)
                 status = conn.execute(
-                    "SELECT status FROM attempts WHERE run_id=? AND case_id=? ORDER BY attempt DESC",
+                    "SELECT status, attempt FROM attempts WHERE run_id=? AND case_id=?"
+                    " ORDER BY attempt DESC",
                     key,
                 ).fetchone()
+                latest = (*key, status[1] if status else -1)
                 scores = dict(
                     conn.execute(
                         "SELECT metric_id, status FROM scores WHERE run_id=? AND case_id=?"
-                        " ORDER BY attempt",
-                        key,
+                        " AND attempt=?",
+                        latest,
                     ).fetchall()
                 )
                 events = [
                     (str(k), json.loads(p))
                     for k, p in conn.execute(
                         "SELECT event_type, payload_json FROM events WHERE run_id=? AND case_id=?"
-                        " ORDER BY attempt, seq",
-                        key,
+                        " AND attempt=? ORDER BY seq",
+                        latest,
                     )
                 ]
                 agent: list[tuple[str, dict[str, Any]]] = []
@@ -297,8 +299,8 @@ def read_run(db: Path, run_ids: Sequence[str]) -> list[dict[str, Any]]:
                         (str(k), json.loads(p))
                         for k, p in conn.execute(
                             "SELECT kind, payload_json FROM agent_events WHERE run_id=? AND case_id=?"
-                            " ORDER BY attempt, seq",
-                            key,
+                            " AND attempt=? ORDER BY seq",
+                            latest,
                         )
                     ]
                 out.append(
@@ -322,7 +324,7 @@ def _case_status(row: Mapping[str, Any]) -> str:
         return "missing"
     if status in ("harness_error", "incomplete", "running") or not scores:
         return "invalid"
-    if "error" in scores.values():
+    if "error" in scores.values() or scores.get("task_success") not in ("pass", "fail"):
         return "invalid"
     return "failed" if status == "agent_error" else "completed"
 

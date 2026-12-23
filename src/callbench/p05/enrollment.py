@@ -150,7 +150,7 @@ def links(items: Iterable[Item], *, speaker_disjoint: bool = False) -> dict[str,
 def _assign(component: str, seed: int, ratios: dict[str, int]) -> str:
     total = sum(ratios.values())
     point = int(sha256_hex(f"{seed}:{component}")[:12], 16) % total
-    for name, weight in ratios.items():
+    for name, weight in sorted(ratios.items()):
         if point < weight:
             return name
         point -= weight
@@ -164,7 +164,13 @@ def build_manifest(
     speaker_disjoint: bool = False,
     ratios: dict[str, int] | None = None,
 ) -> dict[str, Any]:
-    ratios = ratios or RATIOS
+    ratios = RATIOS if ratios is None else ratios
+    if (
+        not ratios
+        or any(type(w) is not int or w < 0 for w in ratios.values())
+        or not sum(ratios.values())
+    ):
+        raise P05Error("invalid split ratios")
     component = links(items, speaker_disjoint=speaker_disjoint)
     tracks: dict[str, set[str]] = {}
     for item in items:
@@ -241,7 +247,7 @@ def validate(items: list[Item], manifest: dict[str, Any], root: Path) -> dict[st
         speaker_disjoint=manifest["speaker_disjoint"],
         ratios=manifest["ratios"],
     )
-    if expected["items"] != manifest["items"] or expected["excluded"] != manifest["excluded"]:
+    if expected != manifest:
         errors.append("manifest does not match the enrollment (labels, hashes, splits or coverage)")
     component = links(items, speaker_disjoint=manifest["speaker_disjoint"])
     seen: dict[str, str] = {}

@@ -71,18 +71,26 @@ def exact_paired(pairs: Pairs) -> dict[str, Any]:
 
 
 def paired_summary(
-    ids: Mapping[str, tuple[str, float | None, float | None]], seed: int, **kwargs: Any
+    ids: Mapping[str, tuple[str, float | None, float | None]],
+    seed: int,
+    *,
+    lower_is_better: bool = False,
+    **kwargs: Any,
 ) -> dict[str, Any]:
     """``ids``: unit id -> (family, baseline, candidate); None means that arm has no evidence."""
     pairs: dict[str, list[tuple[float, float]]] = {}
     unpaired, regressions, improvements, both_pass, both_fail = [], [], [], 0, 0
-    binary = all(v in (0, 1, None) for _, b, c in ids.values() for v in (b, c))
+    binary = not lower_is_better and all(
+        v in (0, 1, None) for _, b, c in ids.values() for v in (b, c)
+    )
     for unit in sorted(ids):
         family, b, c = ids[unit]
         if b is None or c is None:
             unpaired.append(unit)
             continue
         pairs.setdefault(family, []).append((b, c))
+        if lower_is_better and c != b:
+            (regressions if c > b else improvements).append(unit)
         if binary:
             if b == 1 and c == 0:
                 regressions.append(unit)
@@ -109,7 +117,9 @@ def paired_summary(
         "family_weighted_difference": family_effect(pairs),
         "largest_family_share": sizes[0] / len(flat) if flat else None,
         "interval": bootstrap(pairs, seed, **kwargs),
-        "exact_test": exact_paired(pairs),
+        "exact_test": exact_paired(pairs)
+        if binary
+        else {"p_value": None, "reason": "continuous metric"},
     }
 
 

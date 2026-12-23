@@ -97,10 +97,13 @@ class PipeOutput:
             try:
                 assert self._process.stdin is not None
                 self._process.stdin.close()
-                self._process.wait(timeout=30)
-            except (OSError, subprocess.TimeoutExpired):
+                code = self._process.wait(timeout=30)
+            except (OSError, subprocess.TimeoutExpired) as exc:
                 self.stop()
+                raise P05Error("player failed to drain") from exc
             self._process = None
+            if code:
+                raise P05Error(f"player exited with status {code}")
 
 
 @dataclass

@@ -25,7 +25,7 @@ from callbench.canonical import digest_of
 from callbench.p05.enrollment import Item, validate
 from callbench.p05.journal import Journal, P05Error, read_journal
 from callbench.speech.asr import AsrEngine, runtime_info
-from callbench.speech.audio import read_wav
+from callbench.speech.audio import pcm_sha256, read_wav
 
 ARMS = ("baseline", "candidate")
 
@@ -88,8 +88,32 @@ def status(directory: Path) -> dict[str, Any]:
     config = rows[0]["data"]
     observed = {r["key"] for r in rows if r["kind"] == "obs"}
     expected = {f"{arm}/{u}" for u in config["units"] for arm in ARMS}
+    frozen = {k: v for k, v in config.items() if k != "config_digest"}
+    if config["config_digest"] != digest_of(frozen):
+        raise P05Error("configuration digest mismatch")
+    if sum(row["kind"] == "obs" for row in rows) != len(observed):
+        raise P05Error("duplicate observation")
+    if len(expected) != 2 * len(config["units"]) or not expected:
+        raise P05Error("invalid experiment enrollment")
+    for row in rows:
+        if row["domain"] != rows[0]["domain"]:
+            raise P05Error("mixed evidence domains")
+        if row["kind"] == "obs":
+            data = row["data"]
+            if data["status"] not in {"completed", "failed", "invalid"}:
+                raise P05Error("unknown observation status")
+            if row["key"] != f"{data['arm']}/{data['item_id']}" or row["key"] not in expected:
+                raise P05Error("observation outside assigned cohort")
+    complete = rows[-1]["kind"] == "complete"
+    if any(r["kind"] == "complete" for r in rows[:-1]):
+        raise P05Error("records after completion")
+    if complete and observed != expected:
+        raise P05Error("completion without all assigned observations")
+    invalid = [r["key"] for r in rows if r["kind"] == "obs" and r["data"]["status"] == "invalid"]
+    state = "invalid" if invalid else "complete"
     return {
-        "state": "complete" if any(r["kind"] == "complete" for r in rows) else "interrupted",
+        "state": state if complete else "interrupted",
+        "invalid": invalid,
         "config_digest": config["config_digest"],
         "expected": len(expected),
         "observed": len(observed & expected),
@@ -121,6 +145,10 @@ def run_asr(
     config = {
         "experiment": "asr",
         "manifest_digest": manifest["digest"],
+        "clusters": {r["item_id"]: r["component"] for r in manifest["items"]},
+        "enrollment_digest": digest_of(
+            [item.model_dump(mode="json") for item in sorted(items, key=lambda i: i.item_id)]
+        ),
         "split": split,
         "units": sorted(units),
         "labels": {u: by_id[u].label_sha256() for u in units},
@@ -144,6 +172,8 @@ def run_asr(
     position = 0
     for unit, order in schedule(units, seed):
         pcm = read_wav(root / by_id[unit].audio)
+        if pcm_sha256(pcm) != config["audio"][unit]:
+            raise P05Error("audio changed between enrollment and decode")
         for place, arm in enumerate(order, 1):
             position += 1
             started, cpu = clock_ns(), time.process_time_ns()

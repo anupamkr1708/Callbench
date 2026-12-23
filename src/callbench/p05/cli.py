@@ -110,7 +110,7 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
         experiment.run_asr(directory, items, manifest, data.parent, a.split, a.seed, engines)
         result = report.write_report(directory, items=items)
         emit({"dir": str(directory), "comparisons": result["comparisons"]})
-        return 0
+        return 0 if result["state"] == "complete" else 3
 
     def bench_e2e(a: argparse.Namespace) -> int:
         from callbench.agent import assets
@@ -175,12 +175,20 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
                     store = Store(home / "runs" / "callbench.db")
                     try:
                         stack = Stack(planner, engines[arm], voice, voice)
-                        run_agent(
+                        result = run_agent(
                             store, run_id, cases, [case_id], policy, stack,
                             home / "audio" / run_id, real=True,
                             config={"model_hashes": {"asr": identities[arm]["digest"],
                                                      "planner": model["sha256"]}},
                         )  # fmt: skip
+                        case_result = result["cases"][case_id]
+                        scores = case_result["scores"]
+                        if (
+                            case_result["status"] == "harness_error"
+                            or "error" in scores.values()
+                            or scores.get("task_success") not in ("pass", "fail")
+                        ):
+                            raise P05Error(f"invalid replay evidence for {case_id}")
                     finally:
                         store.close()
 
@@ -193,7 +201,7 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
             )  # fmt: skip
         result = report.write_report(directory, cases=cases)
         emit({"dir": str(directory), "comparisons": result["comparisons"]})
-        return 0
+        return 0 if result["state"] == "complete" else 3
 
     def make_report(a: argparse.Namespace) -> int:
         from callbench.cases2 import load_dataset_v2
@@ -220,6 +228,7 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
         data = Path(a.enrollment)
         items = {i.item_id: i for i in enrollment.load_items(data)}
         manifest = json.loads(Path(a.manifest).read_text(encoding="utf-8"))
+        enrollment.validate(list(items.values()), manifest, data.parent)
         rows = sorted(manifest["items"], key=lambda r: r["blind_id"])
         # Play copies named by blind id: a printed path must not reveal the item.
         blind = data.parent / "blind"
