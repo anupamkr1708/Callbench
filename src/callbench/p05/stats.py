@@ -79,7 +79,10 @@ def paired_summary(
 ) -> dict[str, Any]:
     """``ids``: unit id -> (family, baseline, candidate); None means that arm has no evidence."""
     pairs: dict[str, list[tuple[float, float]]] = {}
-    unpaired, regressions, improvements, both_pass, both_fail = [], [], [], 0, 0
+    unpaired: list[str] = []
+    regressions: list[str] = []
+    improvements: list[str] = []
+    both_pass = both_fail = 0
     binary = not lower_is_better and all(
         v in (0, 1, None) for _, b, c in ids.values() for v in (b, c)
     )
