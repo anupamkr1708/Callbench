@@ -1,3 +1,18 @@
+# CallBench P06 | gate and release enforcement (IMPLEMENTED, NOT ACCEPTED)
+
+Base 961ba5a. Added: preregistered release gate (card, policy, external approval, baseline history,
+run ledger, seals), attestation and pre-receive hook, mutation controls for all 12 hard invariants,
+demo-regression, demo-recovery, `make ci-fast`. See docs/P06_SPEC.md, P06_AUDIT.md, P06_RUNBOOK.md.
+
+Pending: the four `git push` hook tests on a machine whose git runs hooks (WSL); a preregistered
+model run; any sealed cohort (none exists, so no model release can PASS); human data; turn latency.
+
+Correction to the P05 note below: it lists the real paired model run and WSL trace as pending. Newer
+owner evidence records both (synthetic pilot 50/50, four e2e workflows 8/8, two cancellation traces,
+809 tests passed with 4 Flite deselections). Those runs are descriptive and were not preregistered.
+
+---
+
 # CallBench P05 | timing, datasets and comparisons (NOT ACCEPTED)
 
 Base 4af23b6. Implemented: paced playback with cancellation, split enrollment, confirmed annotation,

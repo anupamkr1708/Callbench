@@ -142,3 +142,9 @@ Evidence and gaps: [docs/P04_AUDIT.md](docs/P04_AUDIT.md).
 
 `cb p05 --help`; `make paced-trace`, `make benchmark-pilot`, `make report`. Design, runbook and limits:
 [docs/P05.md](docs/P05.md), [docs/P05_AUDIT.md](docs/P05_AUDIT.md).
+
+## P06 release gate
+
+`cb gate --run` judges the contract suite. `cb gate --comparison ID --policy FILE` judges a
+preregistered model comparison; neither substitutes for the other. Offline checks: `make ci-fast`,
+`make demo-regression`, `make demo-recovery`. See `docs/P06_SPEC.md` and `docs/P06_RUNBOOK.md`.
