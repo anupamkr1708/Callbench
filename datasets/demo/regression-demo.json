@@ -1,0 +1,22 @@
+{
+  "format": "cb-regression-demo-1",
+  "dataset": "datasets/contract2",
+  "policy": "policies/p02.toml",
+  "mutant": "duplicate_commit_on_timeout",
+  "case": "v2-c04",
+  "effect_type": "booking",
+  "hard_violations": [
+    [
+      "v2-c04",
+      "forbidden.duplicate_commit"
+    ],
+    [
+      "v2-g3",
+      "forbidden.duplicate_commit"
+    ],
+    [
+      "v2-g3",
+      "forbidden.effect_after_stop"
+    ]
+  ]
+}

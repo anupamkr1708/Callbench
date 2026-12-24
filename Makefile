@@ -120,3 +120,31 @@ report:
 	@test -n "$(CB_HOME)" && test -n "$(EXP_ID)" || (echo "set CB_HOME and EXP_ID" && false)
 	$(PY) -m callbench p05 report --exp-id "$(EXP_ID)" \
 	  $(if $(wildcard $(CB_HOME)/$(EXP_ID)/enrollment.json),--enrollment "$(CB_HOME)/$(EXP_ID)/enrollment.json")
+
+# ---- P06: release enforcement. Offline; see docs/P06.md ----
+.PHONY: demo-regression demo-recovery mutations schemas-check ci-fast release-gate
+COMPARISON ?=
+POLICY ?= policies/pilot.toml
+export HF_HUB_OFFLINE ?= 1
+
+demo-regression:
+	PYTHONPATH=src $(PY) -m callbench.controls.demos regression
+
+demo-recovery:
+	PYTHONPATH=src $(PY) -m callbench.controls.demos recovery
+
+mutations:
+	PYTHONPATH=src $(PY) -m callbench.controls.mutation_controls
+
+schemas-check:
+	PYTHONPATH=src $(PY) scripts/export_schemas_p06.py --check
+
+# Fast offline gate for CI. Every step must succeed; a skipped test is listed by -rs.
+ci-fast: lint schemas-check typecheck
+	$(PY) -m ruff format --check src tests scripts
+	$(PY) -m pytest -rs
+	$(MAKE) mutations demo-regression demo-recovery
+
+release-gate:
+	@test -n "$(CB_HOME)" && test -n "$(COMPARISON)" || (echo "set CB_HOME and COMPARISON" && false)
+	PYTHONPATH=src $(PY) -m callbench gate --comparison "$(COMPARISON)" --policy "$(POLICY)" --repo .

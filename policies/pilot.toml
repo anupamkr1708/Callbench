@@ -1,0 +1,28 @@
+# PROPOSED pilot policy. It is not approved until `cb release approve` records its digest.
+# Question: can tiny.en replace base.en (faster) without losing more than 1 item in 100?
+# The synthetic pilot was already measured before this file was written, so these numbers are
+# NOT blind for that data. The synthetic_pilot track can only HOLD, BLOCK or ERROR, never PASS.
+format = "cb-release-policy-1"
+policy_version = "pilot-1"
+owner = "proposed-by-p06"
+claim = "speed_upgrade"
+subject = "asr"
+track = "synthetic_pilot"
+primary_metric = "asr_item_pass"
+min_gain_ppm = 0
+noninferiority_margin_ppm = -10000   # at most one additional failed item per 100
+min_speedup_ppm = 100000             # decode wall time must fall by more than 10 %
+level_permille = 950
+replicates = 10000
+min_repetitions = 3
+timing_mode = "batch_wall"           # paced turn latency is not measured yet
+max_peak_rss_kb = 3145728            # roadmap target: combined workers below about 3 GiB
+mandatory_units = []                 # freeze regression cases here before approving
+budget_rationale = "Proposed from the roadmap example; the owner must confirm or change it."
+
+[planned_minimums]                   # pilot-sized: smoke test and pipeline debugging only
+families = 10
+units = 25
+speakers = 1
+sessions = 1
+reviewers = 1

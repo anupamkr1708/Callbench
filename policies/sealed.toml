@@ -1,0 +1,25 @@
+# PROPOSED sealed-release policy using the roadmap's planned minimums. No sealed data exists yet.
+format = "cb-release-policy-1"
+policy_version = "sealed-1"
+owner = "proposed-by-p06"
+claim = "quality_upgrade"
+subject = "asr"
+track = "sealed"
+primary_metric = "asr_item_pass"
+min_gain_ppm = 50000                 # success must rise by more than 5 points
+noninferiority_margin_ppm = -10000
+min_speedup_ppm = 100000
+level_permille = 950
+replicates = 10000
+min_repetitions = 1
+timing_mode = "batch_wall"
+max_peak_rss_kb = 3145728            # roadmap target: combined workers below about 3 GiB
+mandatory_units = []
+budget_rationale = "Placeholder gain; choose it before any candidate result is seen."
+
+[planned_minimums]
+families = 40
+units = 40
+speakers = 1
+sessions = 1
+reviewers = 1

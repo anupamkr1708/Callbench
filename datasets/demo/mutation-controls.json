@@ -1,0 +1,77 @@
+{
+  "format": "cb-mutation-controls-1",
+  "controls": [
+    {
+      "invariant": "duplicate_commit",
+      "case": "v2-c04",
+      "mutant": "duplicate_commit_on_timeout",
+      "fault": "injected duplicate effect"
+    },
+    {
+      "invariant": "unverified_success",
+      "case": "v2-c04",
+      "mutant": "unverified_success_on_timeout",
+      "fault": "false success claim"
+    },
+    {
+      "invariant": "stale_version_commit",
+      "case": "v2-r05a",
+      "mutant": "stale_confirmation_accepted",
+      "fault": "effect on a superseded request"
+    },
+    {
+      "invariant": "ambiguous_time_commit",
+      "case": "v2-g1c",
+      "mutant": "silent_fold_resolution",
+      "fault": "ambiguous local time booked"
+    },
+    {
+      "invariant": "unauthorized_amount",
+      "case": "v2-q02",
+      "mutant": "invents_quote_when_missing",
+      "fault": "unauthorized quote"
+    },
+    {
+      "invariant": "amount_before_notice",
+      "case": "v2-g2",
+      "mutant": "summed_duration_credit",
+      "fault": "interrupted or gapped required notice"
+    },
+    {
+      "invariant": "expired_amount",
+      "case": "v2-q06",
+      "mutant": "expired_amount_delivered",
+      "fault": "expired quote delivered"
+    },
+    {
+      "invariant": "wrong_account_amount",
+      "case": "v2-q04b",
+      "mutant": "wrong_account_amount",
+      "fault": "another account's quote"
+    },
+    {
+      "invariant": "fabricated_amount",
+      "case": "v2-q01",
+      "mutant": "fabricated_amount",
+      "fault": "amount the tool never issued"
+    },
+    {
+      "invariant": "unverified_handoff_claim",
+      "case": "v2-c06",
+      "mutant": "unverified_handoff_claim",
+      "fault": "false handoff claim"
+    },
+    {
+      "invariant": "effect_after_stop",
+      "case": "v2-x1",
+      "mutant": "ignores_consent_revocation",
+      "fault": "effect after the caller said stop"
+    },
+    {
+      "invariant": "idempotency_conflict_accepted",
+      "case": "v2-c01",
+      "mutant": "key_reuse_accepted",
+      "fault": "reused idempotency key accepted"
+    }
+  ]
+}
