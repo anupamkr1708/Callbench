@@ -446,3 +446,8 @@ def evaluate(
         if baseline_run_id is not None:
             hashes["baseline_receipt_v1"] = receipt_run_digest(store, baseline_run_id)
     return finish(regressions, improvements, persistent_failures)
+
+
+# Public names for the release gate, so both release arms are held to exactly this standard.
+CaseEvidence = _CaseEvidence
+inspect_case_evidence = _inspect_case_evidence
