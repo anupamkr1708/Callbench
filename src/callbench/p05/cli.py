@@ -9,12 +9,17 @@ import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
+from callbench.canonical import digest_of
 from callbench.p05 import annotate, enrollment, experiment, pilot, report, trace
 from callbench.p05.clocks import RealClock
+from callbench.p05.identities import asr_identity, e2e_identity
 from callbench.p05.journal import P05Error
 from callbench.p05.paced import NullOutput, PipeOutput
+
+if TYPE_CHECKING:
+    from callbench.release.binding import PreparedRun
 
 
 def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], None]) -> None:
@@ -81,8 +86,37 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
         )
         return int(result["contract_replay"]["scores"].get("task_success") != "pass")
 
+    def preregister(
+        a: argparse.Namespace,
+        *,
+        subject: str,
+        arms: dict[str, Any],
+        unit_ids: list[str],
+        split: str | None,
+        frozen: dict[str, str],
+        notice_samples: dict[str, int],
+    ) -> PreparedRun:
+        """Verify a run against its external approval before anything executes (P06)."""
+        from callbench.release.binding import prepare
+        from callbench.release.trust import TrustStore, trust_dir
+
+        return prepare(
+            trust=TrustStore(trust_dir(a), outside=[home_fn(a)]),
+            approval_id=a.approval,
+            repetition=a.repetition,
+            experiment_id=a.exp_id,
+            subject=subject,
+            arms=arms,
+            unit_ids=unit_ids,
+            split=split,
+            seed=a.seed,
+            hardware=experiment.hardware(),
+            frozen=frozen,
+            notice_samples=notice_samples,
+        )
+
     def bench_asr(a: argparse.Namespace) -> int:
-        from callbench.speech.asr import FasterWhisperEngine, decode_params
+        from callbench.speech.asr import FasterWhisperEngine
         from callbench.speech.assets import load_lock, verify_model
         from callbench.speech.cli import _lock_entry
 
@@ -94,20 +128,38 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
         for arm, name in (("baseline", a.baseline), ("candidate", a.candidate)):
             folder = Path(a.asr_root) / name
             asset = verify_model(folder, _lock_entry(lock, name))
-            engines[arm] = (
-                FasterWhisperEngine(asset, folder, cpu_threads=a.threads, beam_size=a.beam_size),
-                {
-                    "model": name,
-                    "digest": asset.digest,
-                    "beam_size": a.beam_size,
-                    "threads": a.threads,
-                    "engine_kind": "faster-whisper",
-                    "decode": {k: str(v) for k, v in decode_params(a.beam_size).items()},
-                    "model_bytes": sum(f.stat().st_size for f in folder.rglob("*") if f.is_file()),
-                },
+            engine = FasterWhisperEngine(
+                asset, folder, cpu_threads=a.threads, beam_size=a.beam_size
             )
+            identity = asr_identity(
+                name, asset.digest, engine.engine_kind, a.beam_size, a.threads, folder
+            )
+            engines[arm] = (engine, identity)
         directory = exp_dir(a)
-        experiment.run_asr(directory, items, manifest, data.parent, a.split, a.seed, engines)
+        prepared = None
+        if a.approval:
+            enrollment.validate(items, manifest, data.parent)  # fail before claiming the slot
+            prepared = preregister(
+                a,
+                subject="asr",
+                arms={arm: identity for arm, (_, identity) in engines.items()},
+                unit_ids=[r["item_id"] for r in manifest["items"] if r["split"] == a.split],
+                split=a.split,
+                frozen={},
+                notice_samples={},
+            )
+        experiment.run_asr(
+            directory,
+            items,
+            manifest,
+            data.parent,
+            a.split,
+            a.seed,
+            engines,
+            release=prepared.binding if prepared else None,
+        )
+        if prepared:
+            prepared.finish(directory / "journal.jsonl")
         result = report.write_report(directory, items=items)
         emit({"dir": str(directory), "comparisons": result["comparisons"]})
         return 0 if result["state"] == "complete" else 3
@@ -115,8 +167,9 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
     def bench_e2e(a: argparse.Namespace) -> int:
         from callbench.agent import assets
         from callbench.agent.planner import LlamaServerPlanner, llama_server, peak_rss_kb
-        from callbench.agent.replay import Stack, run_agent
+        from callbench.agent.replay import Stack, policy_for_voice, run_agent
         from callbench.cases2 import load_dataset_v2
+        from callbench.release.binding import seal_unit
         from callbench.speech.asr import FasterWhisperEngine
         from callbench.speech.assets import load_lock, verify_model
         from callbench.speech.cli import _lock_entry
@@ -145,13 +198,7 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
             folder = Path(a.asr_root) / name
             asset = verify_model(folder, _lock_entry(lock, name))
             engines[arm] = FasterWhisperEngine(asset, folder, cpu_threads=a.threads, beam_size=1)
-            identities[arm] = {
-                "model": name,
-                "digest": asset.digest,
-                "beam_size": 1,
-                "threads": a.threads,
-                "engine_kind": "faster-whisper",
-            }
+            identities[arm] = e2e_identity(name, asset.digest, engines[arm].engine_kind, a.threads)
         frozen = {
             "labels": {c: cases[c].label_sha256 for c in ids},
             "cases": {c: cases[c].case_sha256 for c in ids},
@@ -162,6 +209,32 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
             "context": 1536,
         }
         voice = EspeakVoice(a.voice, a.speed)
+        frozen["tts_sha256"] = digest_of(voice.config)
+        prepared, seal = None, None
+        if a.approval:
+            timed = policy_for_voice(policy, voice)
+            prepared = preregister(
+                a,
+                subject="e2e",
+                arms=identities,
+                unit_ids=ids,
+                split=None,
+                frozen={
+                    "planner_sha256": model["sha256"],
+                    "server_sha256": str(frozen["server_sha256"]),
+                    "workflow_policy_sha256": policy_sha,
+                    "tts_sha256": str(frozen["tts_sha256"]),
+                    "voice": a.voice,
+                    "speed": str(a.speed),
+                    "context": "1536",
+                },
+                notice_samples={
+                    f"{did}@{ver}": d.virtual_samples
+                    for did, versions in timed.disclosure.items()
+                    for ver, d in versions.items()
+                },
+            )
+            seal = seal_unit
         with llama_server(
             Path(a.llama_server), Path(model["path"]), directory / "llama-server.log",
             context=1536, threads=a.threads,
@@ -198,7 +271,10 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
                 directory, ids, a.seed,
                 {arm: (runner(arm), identities[arm]) for arm in engines}, frozen, real=True,
                 resources=lambda: {"llama_server_peak_rss_kb": peak_rss_kb(pid)},
+                release=prepared.binding if prepared else None, seal=seal,
             )  # fmt: skip
+        if prepared:
+            prepared.finish(directory / "journal.jsonl")
         result = report.write_report(directory, cases=cases)
         emit({"dir": str(directory), "comparisons": result["comparisons"]})
         return 0 if result["state"] == "complete" else 3
@@ -279,6 +355,9 @@ def register(sub: Any, home_fn: Callable[[Any], Path], emit: Callable[[Any], Non
         p.add_argument("--candidate", default="tiny.en", choices=["base.en", "tiny.en"])
         p.add_argument("--threads", type=int, default=min(4, os.cpu_count() or 1))
         p.add_argument("--seed", type=int, required=True)
+        p.add_argument("--approval", help="preregistered release run: external approval id")
+        p.add_argument("--repetition", type=int, default=0)
+        p.add_argument("--trust", help="external trust directory (default: CB_TRUST)")
         if name == "bench-asr":
             p.add_argument("--split", required=True)
             p.add_argument("--beam-size", type=int, default=1)

@@ -130,8 +130,12 @@ def run_asr(
     seed: int,
     engines: Mapping[str, tuple[AsrEngine, dict[str, Any]]],
     clock_ns: Callable[[], int] = time.monotonic_ns,
+    release: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """``engines``: arm -> (unloaded engine, identity). Both are loaded, decodes are serial."""
+    """``engines``: arm -> (unloaded engine, identity). Both are loaded, decodes are serial.
+
+    ``release`` is a verified preregistration block (P06); it is refused for test doubles.
+    """
     if set(engines) != set(ARMS):
         raise P05Error("need exactly a baseline and a candidate arm")
     validate(items, manifest, root)
@@ -162,6 +166,7 @@ def run_asr(
         "hardware": hardware(),
         "threads_env": {k: os.environ.get(k) for k in ("OMP_NUM_THREADS", "MKL_NUM_THREADS")},
     }
+    _bind(config, release, domain)
     journal = open_experiment(directory, config, domain)
     for arm in ARMS:
         engine = engines[arm][0]
@@ -208,6 +213,15 @@ def run_asr(
     return status(directory)
 
 
+def _bind(config: dict[str, Any], release: Mapping[str, Any] | None, domain: str) -> None:
+    """Attach a preregistration block; fixture runs can never carry one. Provenance: new in P06."""
+    if release is None:
+        return
+    if domain != "batch":
+        raise P05Error("fixture evidence cannot be preregistered for release")
+    config["release"] = dict(release)
+
+
 def _peak_rss() -> int | None:
     from callbench.speech.metrics import hwm_kb
 
@@ -215,6 +229,7 @@ def _peak_rss() -> int | None:
 
 
 CaseRunner = Callable[[str, Path, str], None]  # (case_id, arm CB_HOME, run_id)
+Sealer = Callable[[Path, str], dict[str, Any]]  # (arm database, run_id) -> seal record
 
 
 def run_e2e(
@@ -226,6 +241,8 @@ def run_e2e(
     *,
     real: bool,
     resources: Callable[[], dict[str, Any]] = dict,
+    release: Mapping[str, Any] | None = None,
+    seal: Sealer | None = None,
 ) -> dict[str, Any]:
     """Run each case once per arm, in isolated per-arm databases, alternating arm order."""
     if set(arms) != set(ARMS) or not case_ids or len(set(case_ids)) != len(case_ids):
@@ -243,6 +260,9 @@ def run_e2e(
         "runtime": runtime_info(),
         "hardware": hardware(),
     }
+    if (release is None) != (seal is None):
+        raise P05Error("a preregistered run needs both its binding and a sealer")
+    _bind(config, release, domain)
     journal = open_experiment(directory, config, domain)
     used: set[str] = set()
     position = 0
@@ -274,6 +294,9 @@ def run_e2e(
                 },
             )
             used.add(arm)
+            if seal is not None and state == "completed":
+                sealed = seal(directory / arm / "runs" / "callbench.db", run_id)
+                journal.append("seal", f"{arm}/{case_id}", domain, sealed)
             crashpoints.hit("p05.after_obs")
     journal.append("complete", "complete", domain, {"peak_rss_kb": _peak_rss(), **resources()})
     return status(directory)
