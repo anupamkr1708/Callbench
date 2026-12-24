@@ -1,0 +1,88 @@
+{
+  "$defs": {
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Exact proposed commit and tree. Provenance: new in P06.",
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "tree": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Tree",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "tree"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Owner's external approval of one card, policy, baseline and source. Provenance: new in P06.",
+  "properties": {
+    "approval_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "approved_utc": {
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "title": "Approved Utc",
+      "type": "string"
+    },
+    "baseline_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Baseline Sha256",
+      "type": "string"
+    },
+    "card_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Card Sha256",
+      "type": "string"
+    },
+    "format": {
+      "const": "cb-approval-1",
+      "title": "Format",
+      "type": "string"
+    },
+    "note": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Note",
+      "type": "string"
+    },
+    "owner": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Owner",
+      "type": "string"
+    },
+    "policy_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Policy Sha256",
+      "type": "string"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceRef"
+    }
+  },
+  "required": [
+    "format",
+    "approval_id",
+    "owner",
+    "approved_utc",
+    "card_sha256",
+    "policy_sha256",
+    "baseline_sha256",
+    "source",
+    "note"
+  ],
+  "title": "Approval",
+  "type": "object"
+}

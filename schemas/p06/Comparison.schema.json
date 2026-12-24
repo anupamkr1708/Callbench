@@ -1,0 +1,83 @@
+{
+  "additionalProperties": false,
+  "description": "Incoming pointer to evidence; grants nothing by itself. Provenance: new in P06.",
+  "properties": {
+    "approval_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "card": {
+      "maxLength": 300,
+      "title": "Card",
+      "type": "string"
+    },
+    "comparison_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Comparison Id",
+      "type": "string"
+    },
+    "dataset": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Dataset"
+    },
+    "enrollment": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Enrollment"
+    },
+    "experiments": {
+      "items": {
+        "maxLength": 300,
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Experiments",
+      "type": "array"
+    },
+    "format": {
+      "const": "cb-comparison-1",
+      "title": "Format",
+      "type": "string"
+    },
+    "split_manifest": {
+      "anyOf": [
+        {
+          "maxLength": 300,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Split Manifest"
+    }
+  },
+  "required": [
+    "format",
+    "comparison_id",
+    "approval_id",
+    "card",
+    "experiments"
+  ],
+  "title": "Comparison",
+  "type": "object"
+}

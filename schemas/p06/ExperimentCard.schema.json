@@ -1,0 +1,484 @@
+{
+  "$defs": {
+    "Arms": {
+      "additionalProperties": false,
+      "description": "Baseline and candidate identities. Provenance: new in P06.",
+      "properties": {
+        "baseline": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "title": "Baseline",
+          "type": "object"
+        },
+        "candidate": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "title": "Candidate",
+          "type": "object"
+        }
+      },
+      "required": [
+        "baseline",
+        "candidate"
+      ],
+      "title": "Arms",
+      "type": "object"
+    },
+    "Fingerprints": {
+      "additionalProperties": false,
+      "description": "Content digests of scorer, simulated tools and prompts. Provenance: new in P06.",
+      "properties": {
+        "prompts": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Prompts",
+          "type": "string"
+        },
+        "scorer": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Scorer",
+          "type": "string"
+        },
+        "tools": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Tools",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scorer",
+        "tools",
+        "prompts"
+      ],
+      "title": "Fingerprints",
+      "type": "object"
+    },
+    "Hardware": {
+      "additionalProperties": false,
+      "description": "Hardware that must match for a speed claim. Provenance: new in P06.",
+      "properties": {
+        "affinity": {
+          "minimum": 1,
+          "title": "Affinity",
+          "type": "integer"
+        },
+        "cpu": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Cpu",
+          "type": "string"
+        },
+        "cpus": {
+          "minimum": 1,
+          "title": "Cpus",
+          "type": "integer"
+        },
+        "machine": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Machine",
+          "type": "string"
+        },
+        "mem_total": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Mem Total",
+          "type": "string"
+        }
+      },
+      "required": [
+        "machine",
+        "cpu",
+        "cpus",
+        "affinity",
+        "mem_total"
+      ],
+      "title": "Hardware",
+      "type": "object"
+    },
+    "Unit": {
+      "additionalProperties": false,
+      "description": "One expected comparison unit, frozen before any run. Provenance: new in P06.",
+      "properties": {
+        "audio_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Audio Sha256"
+        },
+        "case_sha256": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Case Sha256"
+        },
+        "component": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Component",
+          "type": "string"
+        },
+        "condition": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Condition",
+          "type": "string"
+        },
+        "family": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Family",
+          "type": "string"
+        },
+        "label_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Label Sha256",
+          "type": "string"
+        },
+        "session": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Session",
+          "type": "string"
+        },
+        "source_id": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_kind": {
+          "enum": [
+            "human",
+            "synthetic"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "speaker": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Speaker",
+          "type": "string"
+        },
+        "split": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Split",
+          "type": "string"
+        },
+        "unit_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Unit Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit_id",
+        "family",
+        "component",
+        "split",
+        "label_sha256",
+        "speaker",
+        "session",
+        "source_id",
+        "source_kind",
+        "condition"
+      ],
+      "title": "Unit",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Preregistration written before any measured run. Provenance: new in P06.",
+  "properties": {
+    "adjudication": {
+      "enum": [
+        "authored",
+        "adjudicated"
+      ],
+      "title": "Adjudication",
+      "type": "string"
+    },
+    "arms": {
+      "$ref": "#/$defs/Arms"
+    },
+    "budget_rationale": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Budget Rationale",
+      "type": "string"
+    },
+    "card_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Card Id",
+      "type": "string"
+    },
+    "changed_factor": {
+      "enum": [
+        "asr_model",
+        "asr_beam_size"
+      ],
+      "title": "Changed Factor",
+      "type": "string"
+    },
+    "claim": {
+      "enum": [
+        "quality_upgrade",
+        "speed_upgrade"
+      ],
+      "title": "Claim",
+      "type": "string"
+    },
+    "dataset_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Dataset Sha256",
+      "type": "string"
+    },
+    "enrollment_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Enrollment Sha256"
+    },
+    "expected_failure_modes": {
+      "items": {
+        "maxLength": 2000,
+        "minLength": 1,
+        "pattern": "\\S",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Expected Failure Modes",
+      "type": "array"
+    },
+    "fingerprints": {
+      "$ref": "#/$defs/Fingerprints"
+    },
+    "format": {
+      "const": "cb-card-1",
+      "title": "Format",
+      "type": "string"
+    },
+    "frozen": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Frozen",
+      "type": "object"
+    },
+    "hardware": {
+      "$ref": "#/$defs/Hardware"
+    },
+    "owner": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Owner",
+      "type": "string"
+    },
+    "primary_metric": {
+      "enum": [
+        "asr_item_pass",
+        "task_success"
+      ],
+      "title": "Primary Metric",
+      "type": "string"
+    },
+    "prior_sealed_uses": {
+      "minimum": 0,
+      "title": "Prior Sealed Uses",
+      "type": "integer"
+    },
+    "question": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Question",
+      "type": "string"
+    },
+    "repetitions": {
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Repetitions",
+      "type": "integer"
+    },
+    "reviewed_near_duplicates": {
+      "items": {
+        "items": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "title": "Reviewed Near Duplicates",
+      "type": "array"
+    },
+    "reviewers": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Reviewers",
+      "type": "array"
+    },
+    "runtime": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Runtime",
+      "type": "object"
+    },
+    "seed": {
+      "minimum": 0,
+      "title": "Seed",
+      "type": "integer"
+    },
+    "split_manifest_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Split Manifest Sha256"
+    },
+    "stop_rule": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Stop Rule",
+      "type": "string"
+    },
+    "subject": {
+      "enum": [
+        "asr",
+        "e2e"
+      ],
+      "title": "Subject",
+      "type": "string"
+    },
+    "timing_mode": {
+      "enum": [
+        "batch_wall",
+        "paced_turn"
+      ],
+      "title": "Timing Mode",
+      "type": "string"
+    },
+    "track": {
+      "enum": [
+        "fixtures",
+        "synthetic_pilot",
+        "recorded_pilot",
+        "development",
+        "calibration",
+        "sealed",
+        "regression"
+      ],
+      "title": "Track",
+      "type": "string"
+    },
+    "units": {
+      "items": {
+        "$ref": "#/$defs/Unit"
+      },
+      "minItems": 1,
+      "title": "Units",
+      "type": "array"
+    }
+  },
+  "required": [
+    "format",
+    "card_id",
+    "owner",
+    "question",
+    "claim",
+    "subject",
+    "track",
+    "changed_factor",
+    "primary_metric",
+    "expected_failure_modes",
+    "budget_rationale",
+    "stop_rule",
+    "seed",
+    "repetitions",
+    "timing_mode",
+    "arms",
+    "units",
+    "dataset_sha256",
+    "fingerprints",
+    "frozen",
+    "runtime",
+    "hardware",
+    "reviewers",
+    "adjudication",
+    "prior_sealed_uses"
+  ],
+  "title": "ExperimentCard",
+  "type": "object"
+}

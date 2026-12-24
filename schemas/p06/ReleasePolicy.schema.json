@@ -1,0 +1,200 @@
+{
+  "$defs": {
+    "PlannedMinimums": {
+      "additionalProperties": false,
+      "description": "Owner-approved cohort criteria. Provenance: new in P06.",
+      "properties": {
+        "families": {
+          "minimum": 10,
+          "title": "Families",
+          "type": "integer"
+        },
+        "reviewers": {
+          "minimum": 1,
+          "title": "Reviewers",
+          "type": "integer"
+        },
+        "sessions": {
+          "minimum": 1,
+          "title": "Sessions",
+          "type": "integer"
+        },
+        "speakers": {
+          "minimum": 1,
+          "title": "Speakers",
+          "type": "integer"
+        },
+        "units": {
+          "minimum": 1,
+          "title": "Units",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "families",
+        "units",
+        "speakers",
+        "sessions",
+        "reviewers"
+      ],
+      "title": "PlannedMinimums",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Thresholds chosen before the candidate is seen. Provenance: new in P06.",
+  "properties": {
+    "budget_rationale": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Budget Rationale",
+      "type": "string"
+    },
+    "claim": {
+      "enum": [
+        "quality_upgrade",
+        "speed_upgrade"
+      ],
+      "title": "Claim",
+      "type": "string"
+    },
+    "format": {
+      "const": "cb-release-policy-1",
+      "title": "Format",
+      "type": "string"
+    },
+    "level_permille": {
+      "maximum": 999,
+      "minimum": 500,
+      "title": "Level Permille",
+      "type": "integer"
+    },
+    "mandatory_units": {
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+        "type": "string"
+      },
+      "title": "Mandatory Units",
+      "type": "array"
+    },
+    "max_peak_rss_kb": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Max Peak Rss Kb"
+    },
+    "min_gain_ppm": {
+      "maximum": 1000000,
+      "minimum": 0,
+      "title": "Min Gain Ppm",
+      "type": "integer"
+    },
+    "min_repetitions": {
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Min Repetitions",
+      "type": "integer"
+    },
+    "min_speedup_ppm": {
+      "exclusiveMaximum": 1000000,
+      "minimum": 0,
+      "title": "Min Speedup Ppm",
+      "type": "integer"
+    },
+    "noninferiority_margin_ppm": {
+      "maximum": 0,
+      "minimum": -1000000,
+      "title": "Noninferiority Margin Ppm",
+      "type": "integer"
+    },
+    "owner": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Owner",
+      "type": "string"
+    },
+    "planned_minimums": {
+      "$ref": "#/$defs/PlannedMinimums"
+    },
+    "policy_version": {
+      "maxLength": 2000,
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "primary_metric": {
+      "enum": [
+        "asr_item_pass",
+        "task_success"
+      ],
+      "title": "Primary Metric",
+      "type": "string"
+    },
+    "replicates": {
+      "maximum": 100000,
+      "minimum": 1000,
+      "title": "Replicates",
+      "type": "integer"
+    },
+    "subject": {
+      "enum": [
+        "asr",
+        "e2e"
+      ],
+      "title": "Subject",
+      "type": "string"
+    },
+    "timing_mode": {
+      "enum": [
+        "batch_wall",
+        "paced_turn"
+      ],
+      "title": "Timing Mode",
+      "type": "string"
+    },
+    "track": {
+      "enum": [
+        "fixtures",
+        "synthetic_pilot",
+        "recorded_pilot",
+        "development",
+        "calibration",
+        "sealed",
+        "regression"
+      ],
+      "title": "Track",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "policy_version",
+    "owner",
+    "claim",
+    "subject",
+    "track",
+    "primary_metric",
+    "min_gain_ppm",
+    "noninferiority_margin_ppm",
+    "min_speedup_ppm",
+    "level_permille",
+    "replicates",
+    "min_repetitions",
+    "timing_mode",
+    "mandatory_units",
+    "budget_rationale",
+    "planned_minimums"
+  ],
+  "title": "ReleasePolicy",
+  "type": "object"
+}

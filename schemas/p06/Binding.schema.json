@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "Fingerprints": {
+      "additionalProperties": false,
+      "description": "Content digests of scorer, simulated tools and prompts. Provenance: new in P06.",
+      "properties": {
+        "prompts": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Prompts",
+          "type": "string"
+        },
+        "scorer": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Scorer",
+          "type": "string"
+        },
+        "tools": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Tools",
+          "type": "string"
+        }
+      },
+      "required": [
+        "scorer",
+        "tools",
+        "prompts"
+      ],
+      "title": "Fingerprints",
+      "type": "object"
+    },
+    "SourceRef": {
+      "additionalProperties": false,
+      "description": "Exact proposed commit and tree. Provenance: new in P06.",
+      "properties": {
+        "commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "tree": {
+          "pattern": "^[0-9a-f]{40}$",
+          "title": "Tree",
+          "type": "string"
+        }
+      },
+      "required": [
+        "commit",
+        "tree"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Written into a journal's first record when a run is preregistered. Provenance: new in P06.",
+  "properties": {
+    "approval_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Approval Id",
+      "type": "string"
+    },
+    "approval_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Approval Sha256",
+      "type": "string"
+    },
+    "card_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Card Sha256",
+      "type": "string"
+    },
+    "fingerprints": {
+      "$ref": "#/$defs/Fingerprints"
+    },
+    "notice_samples": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Notice Samples",
+      "type": "object"
+    },
+    "repetition": {
+      "minimum": 0,
+      "title": "Repetition",
+      "type": "integer"
+    },
+    "source": {
+      "$ref": "#/$defs/SourceRef"
+    },
+    "version": {
+      "const": "cb-binding-1",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "approval_id",
+    "approval_sha256",
+    "card_sha256",
+    "repetition",
+    "source",
+    "fingerprints",
+    "notice_samples"
+  ],
+  "title": "Binding",
+  "type": "object"
+}

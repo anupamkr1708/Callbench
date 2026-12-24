@@ -1,0 +1,46 @@
+{
+  "additionalProperties": false,
+  "description": "Digest of one unit's durable state taken immediately after it ran. Provenance: new in P06.",
+  "properties": {
+    "agent_events_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Agent Events Sha256",
+      "type": "string"
+    },
+    "logical_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Logical Sha256",
+      "type": "string"
+    },
+    "manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Manifest Sha256",
+      "type": "string"
+    },
+    "receipt_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Receipt Sha256",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "version": {
+      "const": "cb-seal-1",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "run_id",
+    "manifest_sha256",
+    "logical_sha256",
+    "receipt_sha256",
+    "agent_events_sha256"
+  ],
+  "title": "Seal",
+  "type": "object"
+}

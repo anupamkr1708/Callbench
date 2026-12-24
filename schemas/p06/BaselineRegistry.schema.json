@@ -1,0 +1,115 @@
+{
+  "$defs": {
+    "BaselineEntry": {
+      "additionalProperties": false,
+      "description": "One promotion, rollback or initialisation. History is append-only. Provenance: new in P06.",
+      "properties": {
+        "action": {
+          "enum": [
+            "init",
+            "promote",
+            "rollback"
+          ],
+          "title": "Action",
+          "type": "string"
+        },
+        "approval_id": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Approval Id"
+        },
+        "identity": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              }
+            ]
+          },
+          "title": "Identity",
+          "type": "object"
+        },
+        "owner": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
+          "title": "Owner",
+          "type": "string"
+        },
+        "reason": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Reason",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 1,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "subject": {
+          "enum": [
+            "asr",
+            "e2e"
+          ],
+          "title": "Subject",
+          "type": "string"
+        },
+        "utc": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+          "title": "Utc",
+          "type": "string"
+        }
+      },
+      "required": [
+        "seq",
+        "subject",
+        "action",
+        "identity",
+        "owner",
+        "reason",
+        "utc"
+      ],
+      "title": "BaselineEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "External registry of approved baselines. Provenance: new in P06.",
+  "properties": {
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/BaselineEntry"
+      },
+      "title": "Entries",
+      "type": "array"
+    },
+    "format": {
+      "const": "cb-baseline-1",
+      "title": "Format",
+      "type": "string"
+    }
+  },
+  "required": [
+    "format",
+    "entries"
+  ],
+  "title": "BaselineRegistry",
+  "type": "object"
+}
