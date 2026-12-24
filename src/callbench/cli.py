@@ -166,7 +166,37 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     return 0 if report["complete"] else 2
 
 
+def _release_gate(args: argparse.Namespace) -> int:
+    """Evaluate a preregistered comparison and publish the decision record. Provenance: P06."""
+    from callbench.release.evaluate import Inputs, evaluate_comparison, publish
+    from callbench.release.trust import trust_dir
+
+    home = _home(args)
+    record = evaluate_comparison(
+        Inputs(
+            home=home,
+            trust=trust_dir(args),
+            comparison_id=args.comparison,
+            policy=Path(args.policy),
+            repo=Path(args.repo) if args.repo else None,
+        )
+    )
+    name = Path(args.comparison).name or "invalid"
+    publish(record, home / "decisions" / name)
+    _print(record)
+    return int(record["exit_code"])
+
+
 def cmd_gate(args: argparse.Namespace) -> int:
+    """Contract gate (``--run``) or release gate (``--comparison``). Provenance: extended in P06."""
+    if (args.run is None) == (args.comparison is None):
+        raise CallBenchError("give exactly one of --run (contract) or --comparison (release)")
+    if args.comparison is not None:
+        if args.policy is None or args.baseline is not None:
+            raise CallBenchError("--comparison needs --policy and takes no --baseline")
+        return _release_gate(args)
+    if args.trust is not None or args.repo is not None:
+        raise CallBenchError("--trust and --repo apply only to --comparison")
     version, cases = _load(args.dataset)
     policy = load_policy(args.policy or (DEFAULT_POLICY_V2 if version == 2 else DEFAULT_POLICY))
     store = _store(args)
@@ -347,8 +377,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("gate", help="gate a run: exit 0 PASS, 1 BLOCK, 2 ERROR, 3 HOLD")
     common(p, policy=True)
-    p.add_argument("--run", required=True)
+    p.add_argument("--run", help="contract gate: run id to evaluate")
     p.add_argument("--baseline", help="optional baseline run id for regression comparison")
+    p.add_argument("--comparison", help="release gate: comparison id under CB_HOME/comparisons")
+    p.add_argument("--trust", help="external trust directory (default: CB_TRUST)")
+    p.add_argument("--repo", help="also verify the approved commit/tree in this repository")
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("replay", help="show a stored trace, re-score it, optionally re-execute")
@@ -405,6 +438,9 @@ def build_parser() -> argparse.ArgumentParser:
     from callbench.p05.cli import register as register_p05
 
     register_p05(sub, _home, _print)
+    from callbench.release.cli import register as register_release
+
+    register_release(sub, _home, _print)
     return parser
 
 
