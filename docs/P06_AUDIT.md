@@ -101,7 +101,9 @@ No model, ASR, llama.cpp, WSL, device, latency or human check was run for P06.
 - The hook requires a release PASS for every main update, documentation included.
 - A release PASS needs a sealed cohort; none exists.
 - `cb gate` without `--repo` does not inspect the commit tree (reported as
-  SOURCE_TREE_NOT_VERIFIED). Attestation and the hook always do.
+  SOURCE_TREE_NOT_VERIFIED). P06.1 treats this as ERROR. With --repo, the CLI checks HEAD.
+  Explicit replay and the receiving hook verify the specified commit. P06.1 also makes the
+  Git push tests mandatory. The preceding measurements describe the original delivery.
 - The hook uses the interpreter and site-packages that installed it.
 - `policies/*.toml` are proposals. The synthetic pilot was already observed, so its thresholds are
   not blind.

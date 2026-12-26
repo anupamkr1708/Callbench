@@ -2,8 +2,8 @@
 
 Every scenario runs over two transports:
 
-  git-push     ``git push`` into the bare repository; git itself runs the hook. Skipped, with the
-               reason, where git does not execute repository hooks.
+  git-push     ``git push`` into the bare repository; git itself runs the hook. Fails when Git
+               does not execute repository hooks.
   hook-direct  the SAME installed hook script, run as receive-pack runs it (cwd = bare repo,
                GIT_DIR=".", "old new ref" lines on stdin). It does not cover git's object
                quarantine or git's own invocation of the hook.
@@ -84,7 +84,7 @@ def push(request: pytest.FixtureRequest) -> Push:
     if request.param == "hook-direct":
         return direct_hook
     if not request.getfixturevalue("git_runs_hooks"):
-        pytest.skip("git on this machine does not execute repository hooks")
+        pytest.fail("Git did not enforce the rejecting pre-receive probe")
     return git_push
 
 

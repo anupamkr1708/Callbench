@@ -47,7 +47,7 @@ class Inputs:
     comparison_id: str
     policy: Path
     repo: Path | None = None
-    commit: str | None = None  # the commit being released; default: the approved one
+    commit: str | None = None  # the commit being released; default: the proposed repository HEAD
 
 
 def comparison_path(home: Path, comparison_id: str) -> Path:
@@ -74,10 +74,10 @@ def _check_source(inputs: Inputs, approval: Approval, card: ExperimentCard) -> l
     Provenance: new in P06.
     """
     if inputs.repo is None and inputs.commit is None:
-        message = "no --repo: the commit's tree was not inspected; attest and the hook require it"
+        message = "source verification needs --repo or an explicit receiving commit"
         return [Finding("SOURCE_TREE_NOT_VERIFIED", "comparison", message)]
     try:
-        source = source_ref(inputs.repo, inputs.commit or approval.source.commit)
+        source = source_ref(inputs.repo, inputs.commit or "HEAD")
         if source != approval.source:
             message = "proposed commit/tree is not the approved one"
             return [Finding("SOURCE_MISMATCH", "comparison", message)]

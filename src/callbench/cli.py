@@ -381,7 +381,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--baseline", help="optional baseline run id for regression comparison")
     p.add_argument("--comparison", help="release gate: comparison id under CB_HOME/comparisons")
     p.add_argument("--trust", help="external trust directory (default: CB_TRUST)")
-    p.add_argument("--repo", help="also verify the approved commit/tree in this repository")
+    p.add_argument("--repo", help="release gate: verify this repository HEAD against the approval")
     p.set_defaults(func=cmd_gate)
 
     p = sub.add_parser("replay", help="show a stored trace, re-score it, optionally re-execute")
